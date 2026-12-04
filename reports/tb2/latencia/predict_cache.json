@@ -1,0 +1,20 @@
+{
+  "url": "http://localhost:3000/api/predict",
+  "metodo": "POST",
+  "peticiones": 200,
+  "exitosas": 200,
+  "mediana_ms": 0.9755,
+  "p95_ms": 1.411,
+  "p99_ms": 1.674,
+  "minimo_ms": 0.503,
+  "maximo_ms": 1.919,
+  "errores": 0,
+  "umbral_ms": 100,
+  "cumple_100ms": true,
+  "origenes": {
+    "cache": 200
+  },
+  "concurrencia": 1,
+  "variar": "entrada",
+  "resolucion_reloj_ms": 0.524
+}

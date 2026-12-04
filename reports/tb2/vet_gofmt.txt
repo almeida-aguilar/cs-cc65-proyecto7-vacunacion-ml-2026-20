@@ -1,0 +1,70 @@
+# go vet y gofmt (TB2 #55)
+fecha: 2026-12-04T09:45:54-05:00
+imagen: golang:1.22 (go version go1.22.12 linux/amd64)
+anfitrión: Windows 10 (Docker Desktop, contenedor Linux)
+comando: docker run --rm -e GOFLAGS=-buildvcs=false -v <repo>:/app -w /app golang:1.22 ...
+
+$ go vet ./...
+go vet ./...: sin avisos
+código de salida: 0
+
+$ gofmt -l ./cmd ./internal  (y, por archivo, tr -d '\r' | gofmt -l)
+solo CRLF cmd/api/main.go
+solo CRLF cmd/api/secreto.go
+solo CRLF cmd/api/secreto_test.go
+solo CRLF cmd/benchmark/main.go
+solo CRLF cmd/benchmark/main_test.go
+solo CRLF cmd/coordinador/main.go
+solo CRLF cmd/coordinador/main_test.go
+solo CRLF cmd/entrenar/main.go
+solo CRLF cmd/entrenar/main_test.go
+solo CRLF cmd/escalamiento/main.go
+solo CRLF cmd/escalamiento/main_test.go
+solo CRLF cmd/nodo/cpu_otros.go
+solo CRLF cmd/nodo/cpu_unix.go
+solo CRLF cmd/nodo/cpu_windows.go
+solo CRLF cmd/nodo/estado.go
+solo CRLF cmd/nodo/estado_test.go
+solo CRLF cmd/nodo/main.go
+solo CRLF cmd/nodo/main_test.go
+solo CRLF cmd/seed/main.go
+solo CRLF internal/almacen/almacen_test.go
+solo CRLF internal/almacen/entidades.go
+solo CRLF internal/almacen/memoria.go
+solo CRLF internal/almacen/mongo.go
+solo CRLF internal/almacen/repositorio.go
+solo CRLF internal/api/api.go
+solo CRLF internal/api/api_test.go
+solo CRLF internal/api/cluster.go
+solo CRLF internal/api/cluster_test.go
+solo CRLF internal/api/ejecuciones.go
+solo CRLF internal/api/ejecuciones_test.go
+solo CRLF internal/api/entrenamiento.go
+solo CRLF internal/api/escalamiento.go
+solo CRLF internal/api/hub.go
+solo CRLF internal/api/impacto.go
+solo CRLF internal/api/impacto_test.go
+solo CRLF internal/api/logs.go
+solo CRLF internal/api/persona.go
+solo CRLF internal/api/persona_test.go
+solo CRLF internal/api/seguridad.go
+solo CRLF internal/api/seguridad_test.go
+solo CRLF internal/api/websocket.go
+solo CRLF internal/cache/redis_test.go
+solo CRLF internal/cargador/cargador.go
+solo CRLF internal/cargador/cargador_test.go
+solo CRLF internal/coordinador/coordinador.go
+solo CRLF internal/coordinador/coordinador_test.go
+solo CRLF internal/doc.go
+solo CRLF internal/impacto/codificacion.go
+solo CRLF internal/impacto/codificacion_test.go
+solo CRLF internal/impacto/consultas.go
+solo CRLF internal/impacto/consultas_test.go
+solo CRLF internal/seguridad/contrasena.go
+solo CRLF internal/seguridad/jwt.go
+solo CRLF internal/seguridad/limitador.go
+solo CRLF internal/seguridad/seguridad_test.go
+archivos listados por gofmt -l: 55
+solo por finales de línea CRLF: 55
+con problemas reales de formato: 0
+código de salida: 0

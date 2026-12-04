@@ -237,3 +237,9 @@ Con mise: `mise run docker:down` (conserva volúmenes) y `mise run tb2:limpiar` 
 | `docker_logs.txt` | Últimas 200 líneas por servicio (sin secretos ni tokens) | `docker compose --profile api --profile spa logs --no-color --tail 200 <servicio>` |
 | `e2e_resultado.json` | Resultado de la prueba de extremo a extremo | `python src/prueba_e2e_tb2.py` |
 | `build_tiempos.txt` | Tiempo del build en frío y con caché, y tamaño de las imágenes | `docker compose ... build --no-cache` y `up -d --build --wait` tras `down -v` |
+
+La evaluación experimental del issue #55 (latencias por nginx, `go test -race`,
+pruebas funcionales y de seguridad, impacto social y capturas en
+`docs/capturas/tb2/`) añade más archivos a esta carpeta; el índice completo,
+con el comando exacto de cada uno, está en
+[reports/tb2/README.md](../reports/tb2/README.md).

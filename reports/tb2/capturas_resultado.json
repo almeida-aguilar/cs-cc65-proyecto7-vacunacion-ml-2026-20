@@ -1,0 +1,80 @@
+{
+  "fecha": "2026-12-04T09:45:17-05:00",
+  "url": "http://localhost:3000",
+  "navegador": "chrome",
+  "capturas": 10,
+  "pasan": 10,
+  "fallan": 0,
+  "detalle": [
+    {
+      "captura": "01_login.png",
+      "descripcion": "Pantalla de login",
+      "estado": "PASA",
+      "segundos": 0.87,
+      "detalle": "correo de analista y contraseña enmascarada; sin enviar"
+    },
+    {
+      "captura": "02_panel_impacto.png",
+      "descripcion": "Panel de impacto (analista)",
+      "estado": "PASA",
+      "segundos": 2.32,
+      "detalle": "analista en /"
+    },
+    {
+      "captura": "03_simulador_resultado.png",
+      "descripcion": "Simulador con resultado",
+      "estado": "PASA",
+      "segundos": 1.56,
+      "detalle": "persona del contrato: 34 años, Loreto / Datem del Marañón / Cahuapanas, Sinopharm"
+    },
+    {
+      "captura": "04_prioridades_loreto.png",
+      "descripcion": "Prioridades filtradas por Loreto",
+      "estado": "PASA",
+      "segundos": 1.43,
+      "detalle": "filtro Departamento = Loreto"
+    },
+    {
+      "captura": "10_analista_sin_admin.png",
+      "descripcion": "Analista en /entrenamiento",
+      "estado": "PASA",
+      "segundos": 0.61,
+      "detalle": "URL final /entrenamiento"
+    },
+    {
+      "captura": "05_entrenamiento.png",
+      "descripcion": "Entrenamiento distribuido (admin)",
+      "estado": "PASA",
+      "segundos": 2.95,
+      "detalle": "entrenamiento con los parámetros por defecto, terminado"
+    },
+    {
+      "captura": "06_entrenamiento_409.png",
+      "descripcion": "Segundo entrenamiento: 409",
+      "estado": "PASA",
+      "segundos": 1.57,
+      "detalle": "entrenamiento largo lanzado por API (300 épocas) y un segundo desde la SPA"
+    },
+    {
+      "captura": "07_cluster_sano.png",
+      "descripcion": "Clúster sano",
+      "estado": "PASA",
+      "segundos": 12.66,
+      "detalle": "2 nodos sanos"
+    },
+    {
+      "captura": "08_cluster_caido.png",
+      "descripcion": "Clúster con nodo2 caído",
+      "estado": "PASA",
+      "segundos": 13.25,
+      "detalle": "nodo2 detenido con docker compose stop y vuelto a levantar después"
+    },
+    {
+      "captura": "09_swagger.png",
+      "descripcion": "Swagger UI",
+      "estado": "PASA",
+      "segundos": 1.88,
+      "detalle": "Swagger UI sin autorizar (no muestra ningún token)"
+    }
+  ]
+}

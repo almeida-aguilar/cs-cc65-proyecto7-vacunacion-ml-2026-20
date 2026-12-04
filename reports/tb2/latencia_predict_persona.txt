@@ -1,0 +1,41 @@
+# Latencia predict/persona a través de nginx (TB2 #55)
+inicio: 2026-12-04T09:33:33-05:00  fin: 2026-12-04T09:43:03-05:00
+base: http://localhost:3000/api  n: 200  calentamiento: 3  pausa entre corridas: 61 s
+modelo: ejecución 6b12cf3fbf77b5bd6c81b9db: 2 nodos, 20000 filas, 0.03 s
+
+## 1.ª llamada de cada persona (cálculo, sin caché) — persona_calculo
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict/persona -cuerpo docs/ejemplos/persona-p1.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre persona_calculo -variar fecha_primera_dosis
+Midiendo POST http://localhost:3000/api/predict/persona: 200 peticiones (+3 de calentamiento), concurrencia 1, variar "fecha_primera_dosis"
+Exitosas 200/200 | errores 0 | mediana 1.51 ms | p95 2.52 ms | p99 2.76 ms | mín 0.50 ms | máx 3.37 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: calculo=200
+Resolución del reloj monotónico: 0.526 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Repetición: caché Redis — persona_cache
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict/persona -cuerpo docs/ejemplos/persona-p1.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre persona_cache -variar fecha_primera_dosis
+Midiendo POST http://localhost:3000/api/predict/persona: 200 peticiones (+3 de calentamiento), concurrencia 1, variar "fecha_primera_dosis"
+Exitosas 200/200 | errores 0 | mediana 1.05 ms | p95 1.54 ms | p99 1.77 ms | mín 0.50 ms | máx 1.90 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: cache=200
+Resolución del reloj monotónico: 0.527 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Caché vaciada (FLUSHDB): fallback a MongoDB — persona_mongo
+$ docker compose exec -T redis redis-cli FLUSHDB → OK (código 0)
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict/persona -cuerpo docs/ejemplos/persona-p1.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre persona_mongo -variar fecha_primera_dosis
+Midiendo POST http://localhost:3000/api/predict/persona: 200 peticiones (+3 de calentamiento), concurrencia 1, variar "fecha_primera_dosis"
+Exitosas 200/200 | errores 0 | mediana 1.51 ms | p95 2.23 ms | p99 2.52 ms | mín 0.50 ms | máx 2.55 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: mongo=200
+Resolución del reloj monotónico: 0.521 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Caché Redis con 8 peticiones concurrentes — persona_cache_c8
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict/persona -cuerpo docs/ejemplos/persona-p1.json -n 200 -calentamiento 3 -concurrencia 8 -salida reports\tb2\latencia -nombre persona_cache_c8 -variar fecha_primera_dosis
+Midiendo POST http://localhost:3000/api/predict/persona: 200 peticiones (+3 de calentamiento), concurrencia 8, variar "fecha_primera_dosis"
+Exitosas 200/200 | errores 0 | mediana 1.78 ms | p95 6.38 ms | p99 8.82 ms | mín 0.52 ms | máx 9.61 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: cache=200
+Resolución del reloj monotónico: 0.519 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0

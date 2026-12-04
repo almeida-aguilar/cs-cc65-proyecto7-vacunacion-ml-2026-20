@@ -1,0 +1,16 @@
+{
+  "url": "http://127.0.0.1:3000/api/predict",
+  "metodo": "POST",
+  "peticiones": 200,
+  "exitosas": 200,
+  "mediana_ms": 1.5895000000000001,
+  "p95_ms": 2.242,
+  "p99_ms": 2.875,
+  "minimo_ms": 1.041,
+  "maximo_ms": 4.897,
+  "errores": 0,
+  "umbral_ms": 100,
+  "cumple_100ms": true,
+  "concurrencia": 1,
+  "resolucion_reloj_ms": 0.524
+}
