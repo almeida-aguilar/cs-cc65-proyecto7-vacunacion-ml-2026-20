@@ -2,8 +2,22 @@
 // desarrollar la SPA sin backend. Solo se carga con VITE_USAR_SIMULACION=1.
 
 import { construirRuta, type OpcionesPedir, type RespuestaCruda } from '../api/cliente.ts'
-import type { PeticionLogin, PeticionPersona, PeticionPrediccionLote, Rol, Usuario } from '../api/tipos.ts'
+import type {
+  PeticionEntrenamiento,
+  PeticionLogin,
+  PeticionPersona,
+  PeticionPrediccionLote,
+  Rol,
+  Usuario,
+} from '../api/tipos.ts'
+import { logsSimulados } from './clusterSimulado.ts'
 import * as ejemplos from './ejemplos.ts'
+import {
+  ejecucionesSimuladas,
+  iniciarEntrenamientoSimulado,
+  metricasEjecucionSimulada,
+  metricasSimuladas,
+} from './entrenamientoSimulado.ts'
 import { publicarSimulado } from './eventosSimulados.ts'
 import {
   catalogosSimulados,
@@ -120,7 +134,9 @@ export async function responderSimulado(
 
   const ejecucionMetricas = /^\/ejecuciones\/([^/]+)\/metricas$/.exec(ruta)
   if (metodo === 'GET' && ejecucionMetricas) {
-    return responder(200, { ejecucion: ejemplos.ejecucion, metricas: ejemplos.metricasEjecucion })
+    const id = decodeURIComponent(ejecucionMetricas[1] ?? '')
+    const encontrada = metricasEjecucionSimulada(id)
+    return encontrada ? responder(200, encontrada) : error(404, `no existe la ejecución "${id}"`)
   }
 
   switch (clave) {
@@ -146,14 +162,16 @@ export async function responderSimulado(
       return responder(200, ejemplos.resumenImpacto)
     case 'GET /impacto/territorios':
       return conValidacion(() => territoriosSimulados(opciones.parametros ?? {}))
-    case 'POST /train':
-      return responder(202, { id: ejemplos.ejecucion.id, estado: 'en_curso', nodos: 2 })
+    case 'POST /train': {
+      const resultado = iniciarEntrenamientoSimulado(opciones.cuerpo as PeticionEntrenamiento | undefined)
+      return responder(resultado.estado, resultado.cuerpo)
+    }
     case 'GET /ejecuciones':
-      return responder(200, { items: [ejemplos.ejecucion] })
+      return responder(200, { items: ejecucionesSimuladas(Number(opciones.parametros?.limite ?? 20)) })
     case 'GET /metrics':
-      return responder(200, ejemplos.metricas)
+      return responder(200, metricasSimuladas())
     case 'GET /admin/logs':
-      return responder(200, { items: ejemplos.registros })
+      return responder(200, { items: logsSimulados(Number(opciones.parametros?.limite ?? 200)) })
     case 'GET /admin/escalamiento':
       return responder(200, { items: ejemplos.escalamiento })
     default:

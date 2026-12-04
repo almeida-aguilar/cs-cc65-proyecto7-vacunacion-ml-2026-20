@@ -3,11 +3,13 @@
 import { pedir } from './cliente.ts'
 import type {
   ParametrosTerritorios,
+  PeticionEntrenamiento,
   PeticionLogin,
   PeticionPersona,
   PeticionPrediccionLote,
   RespuestaCatalogos,
   RespuestaEjecuciones,
+  RespuestaEntrenamiento,
   RespuestaEscalamiento,
   RespuestaLogin,
   RespuestaLogs,
@@ -34,6 +36,8 @@ export const api = {
   resumenImpacto: () => pedir<ResumenImpacto>('/impacto/resumen'),
   territorios: (parametros: ParametrosTerritorios) =>
     pedir<RespuestaTerritorios>('/impacto/territorios', { parametros: { ...parametros } }),
+  entrenar: (peticion: PeticionEntrenamiento) =>
+    pedir<RespuestaEntrenamiento>('/train', { metodo: 'POST', cuerpo: peticion }),
   ejecuciones: (limite = 20) => pedir<RespuestaEjecuciones>('/ejecuciones', { parametros: { limite } }),
   metricasEjecucion: (id: string) =>
     pedir<RespuestaMetricasEjecucion>(`/ejecuciones/${encodeURIComponent(id)}/metricas`),

@@ -198,7 +198,8 @@ export interface RespuestaTerritorios {
 
 // ---------- §5 Administración ----------
 
-export type EstadoEjecucion = 'en_curso' | 'completada' | 'error'
+/** Estados de internal/almacen (EstadoEnCurso, EstadoTerminada, EstadoFallida). */
+export type EstadoEjecucion = 'en_curso' | 'terminada' | 'fallida'
 
 export interface ConfiguracionEntrenamiento {
   tasa_aprendizaje: number
@@ -223,7 +224,24 @@ export interface Ejecucion {
   segundos: number
   error?: string
   inicio: string
+  /** Mientras la ejecución sigue en curso la API envía la fecha cero (0001-01-01T00:00:00Z). */
   fin?: string
+}
+
+/** Cuerpo de `POST /train`: hiperparámetros opcionales (0 u omitido = valor por defecto de la API). */
+export interface PeticionEntrenamiento {
+  epocas?: number
+  lote?: number
+  tasa?: number
+  peso_positivo?: number
+  semilla?: number
+}
+
+/** Respuesta 202 de `POST /train`. */
+export interface RespuestaEntrenamiento {
+  id: string
+  estado: EstadoEjecucion | string
+  nodos: number
 }
 
 /** Métricas de evaluación de logreg (logreg.Metricas). */
@@ -274,7 +292,8 @@ export interface RespuestaLogs {
 
 export interface FilaEscalamiento {
   nodos: number
-  nucleos_por_nodo: number | 'todos'
+  /** «todos» o el número de núcleos por nodo como texto («1»). */
+  nucleos_por_nodo: string
   segundos: number
   speedup: number
   perdida_final: number
@@ -294,11 +313,28 @@ export interface DetalleNodo {
   cpu_pct: number
   memoria_mb: number
   goroutines: number
-  ultimo_latido: string
+  /** null hasta la primera respuesta del nodo. */
+  ultimo_latido: string | null
+  direccion_estado?: string
+  segundos_activo?: number
+  /** Motivo del último sondeo fallido (solo si el nodo está caído). */
+  error?: string
 }
 
-/** Contenido de reports/go/completo_metricas.json (evaluación en la mitad de prueba). */
-export type EvaluacionReferencia = MetricasEvaluacion
+/**
+ * Contenido de reports/go/completo_metricas.json (entrenamiento completo del
+ * PC3): métricas en la mitad de validación y en la mitad de prueba.
+ */
+export interface EvaluacionReferencia {
+  metricas_validacion: MetricasEvaluacion
+  metricas_prueba: MetricasEvaluacion
+  umbral: number
+  mejor_epoca: number
+  filas_train: number
+  filas_validacion: number
+  filas_prueba: number
+  num_variables: number
+}
 
 export interface ResumenLatencias {
   muestras: number
@@ -334,7 +370,8 @@ export interface RespuestaMetricas {
   ultima_ejecucion: Ejecucion | null
   metricas: Metrica[]
   evaluacion?: MetricasEvaluacion
-  evaluacion_referencia: EvaluacionReferencia
+  /** null si la API no pudo leer el archivo embebido. */
+  evaluacion_referencia: EvaluacionReferencia | null
 }
 
 /** Telemetría de `GET /estado` de cada nodo. */
@@ -368,7 +405,8 @@ export interface DatosEventoWs {
   prediccion_lote: { total: number; positivas: number; latencia_ms: number; umbral?: number }
   inicio: Ejecucion
   progreso: Metrica
-  fin: { ejecucion: Ejecucion; evaluacion: EvaluacionReferencia }
+  /** `evaluacion` es la evaluación distribuida en los nodos (auc = 0: no se calcula). */
+  fin: { ejecucion: Ejecucion; evaluacion: MetricasEvaluacion }
   error: Ejecucion
   log: { origen: string; mensaje: string }
 }

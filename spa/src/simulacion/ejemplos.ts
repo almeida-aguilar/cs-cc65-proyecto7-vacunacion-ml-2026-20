@@ -4,6 +4,7 @@
 import type {
   DatosMetricasWs,
   Ejecucion,
+  EvaluacionReferencia,
   FilaEscalamiento,
   Metrica,
   MetricasEvaluacion,
@@ -90,9 +91,43 @@ export const evaluacion: MetricasEvaluacion = {
   auc: 0.878,
 }
 
+// reports/go/completo_metricas.json (entrenamiento completo del PC3), resumido.
+export const evaluacionReferencia: EvaluacionReferencia = {
+  metricas_validacion: {
+    matriz: { vp: 9127, fp: 29167, vn: 109472, fn: 2209 },
+    n: 149975,
+    umbral: 0.48,
+    exactitud: 0.7908,
+    precision: 0.2383,
+    sensibilidad: 0.8051,
+    especificidad: 0.7896,
+    f1: 0.3678,
+    perdida_log: 0.4412,
+    auc: 0.8752,
+  },
+  metricas_prueba: {
+    matriz: { vp: 9096, fp: 29378, vn: 109429, fn: 2072 },
+    n: 149975,
+    umbral: 0.48,
+    exactitud: 0.7903,
+    precision: 0.2364,
+    sensibilidad: 0.8145,
+    especificidad: 0.7884,
+    f1: 0.3665,
+    perdida_log: 0.4393,
+    auc: 0.8783,
+  },
+  umbral: 0.48,
+  mejor_epoca: 5,
+  filas_train: 1199305,
+  filas_validacion: 149975,
+  filas_prueba: 149975,
+  num_variables: 50,
+}
+
 export const ejecucion: Ejecucion = {
   id: 'ej-20261130-0951',
-  estado: 'completada',
+  estado: 'terminada',
   configuracion: {
     tasa_aprendizaje: 0.1,
     decaimiento: 0,
@@ -179,18 +214,24 @@ export const metricas: RespuestaMetricas = {
   },
   ultima_ejecucion: ejecucion,
   metricas: metricasEjecucion,
-  evaluacion,
-  evaluacion_referencia: evaluacion,
+  evaluacion_referencia: evaluacionReferencia,
 }
 
 export const registros: RegistroLog[] = [
   { fecha: '2026-11-30T09:50:58Z', origen: 'api', mensaje: 'escuchando en :8080' },
   { fecha: '2026-11-30T09:50:58Z', origen: 'api', mensaje: 'nodos: nodo1:9001, nodo2:9001' },
-  { fecha: '2026-11-30T09:50:59Z', origen: 'redis', mensaje: 'caché activa (TTL 10 min)' },
+  { fecha: '2026-11-30T09:50:59Z', origen: 'api', mensaje: 'caché Redis activa (TTL 10 min)' },
+  { fecha: '2026-11-30T09:50:59Z', origen: 'api', mensaje: 'MongoDB: índices verificados' },
+  { fecha: '2026-11-30T09:51:00Z', origen: 'cluster', mensaje: 'nodo-1 (nodo1:9101) responde: estado healthy' },
+  { fecha: '2026-11-30T09:51:00Z', origen: 'cluster', mensaje: 'nodo-2 (nodo2:9101) responde: estado healthy' },
 ]
 
+// Filas reales de reports/pc4/escalamiento_cluster*.csv (30 épocas, 1.199.305 filas).
 export const escalamiento: FilaEscalamiento[] = [
-  { nodos: 1, nucleos_por_nodo: 'todos', segundos: 0.777, speedup: 1, perdida_final: 0.2147 },
-  { nodos: 2, nucleos_por_nodo: 'todos', segundos: 0.715, speedup: 1.09, perdida_final: 0.2147 },
-  { nodos: 4, nucleos_por_nodo: 'todos', segundos: 0.7, speedup: 1.11, perdida_final: 0.2147 },
+  { nodos: 1, nucleos_por_nodo: 'todos', segundos: 0.7772, speedup: 1, perdida_final: 0.214779382251 },
+  { nodos: 2, nucleos_por_nodo: 'todos', segundos: 0.7146, speedup: 1.088, perdida_final: 0.214779382251 },
+  { nodos: 4, nucleos_por_nodo: 'todos', segundos: 0.7, speedup: 1.11, perdida_final: 0.214779382251 },
+  { nodos: 1, nucleos_por_nodo: '1', segundos: 5.3599, speedup: 1, perdida_final: 0.214779382251 },
+  { nodos: 2, nucleos_por_nodo: '1', segundos: 2.7498, speedup: 1.949, perdida_final: 0.214779382251 },
+  { nodos: 4, nucleos_por_nodo: '1', segundos: 1.4751, speedup: 3.634, perdida_final: 0.214779382251 },
 ]
