@@ -39,6 +39,9 @@ type opciones struct {
 	confiarProxy         bool
 	usuariosDesarrollo   bool
 	contrasenaDesarrollo string
+
+	nodosEstado  string
+	puertoEstado int
 }
 
 // entorno devuelve la variable de entorno o, si está vacía, el valor por defecto.
@@ -83,6 +86,14 @@ func logicoDeEntorno(nombre string, respaldo bool) bool {
 	return respaldo
 }
 
+// puertoEstadoDeEntorno lee PUERTO_ESTADO; si falta o es inválido usa 9101.
+func puertoEstadoDeEntorno() int {
+	if puerto := enteroDeEntorno("PUERTO_ESTADO"); puerto > 0 {
+		return puerto
+	}
+	return api.PuertoEstadoPorDefecto
+}
+
 // realDeEntorno lee un real positivo; 0 si falta o es inválido.
 func realDeEntorno(nombre string) float64 {
 	if valor, err := strconv.ParseFloat(os.Getenv(nombre), 64); err == nil && valor > 0 {
@@ -109,6 +120,8 @@ func leerOpciones() opciones {
 	flag.IntVar(&o.limitePeticiones, "limite-peticiones", enteroDeEntorno("LIMITE_PETICIONES"), "peticiones por IP y minuto (env LIMITE_PETICIONES; 0 = 600)")
 	flag.BoolVar(&o.confiarProxy, "confiar-proxy", logicoDeEntorno("CONFIAR_PROXY", false), "tomar la IP de X-Real-IP/X-Forwarded-For; solo detrás de nginx (env CONFIAR_PROXY)")
 	flag.BoolVar(&o.usuariosDesarrollo, "usuarios-desarrollo", logicoDeEntorno("USUARIOS_DESARROLLO", false), "SOLO DESARROLLO: sin -mongo, crea los usuarios de prueba en memoria con SEED_CONTRASENA (env USUARIOS_DESARROLLO)")
+	flag.StringVar(&o.nodosEstado, "nodos-estado", entorno("NODOS_ESTADO", ""), "direcciones HTTP de GET /estado de cada nodo (host:puerto), separadas por comas y en el orden de -nodos; vacío = host de -nodos con -puerto-estado (env NODOS_ESTADO)")
+	flag.IntVar(&o.puertoEstado, "puerto-estado", puertoEstadoDeEntorno(), "puerto de GET /estado de los nodos (env PUERTO_ESTADO)")
 	flag.Parse()
 	o.contrasenaDesarrollo = os.Getenv("SEED_CONTRASENA")
 	return o
@@ -184,6 +197,9 @@ func main() {
 		OrigenesPermitidos: separarPorComas(opciones.origenes),
 		LimitePeticiones:   opciones.limitePeticiones,
 		ConfiarProxy:       opciones.confiarProxy,
+
+		NodosEstado:  separarPorComas(opciones.nodosEstado),
+		PuertoEstado: opciones.puertoEstado,
 	})
 	if err != nil {
 		fmt.Println("Error:", err)

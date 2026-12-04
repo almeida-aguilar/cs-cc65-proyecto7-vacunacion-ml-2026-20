@@ -60,6 +60,10 @@ var reglasAcceso = []reglaAcceso{
 	// TB2 #49
 	{http.MethodGet, "/catalogos", accesoAutenticado},
 	{http.MethodPost, "/predict/persona", accesoAutenticado},
+	// TB2 #50: impacto e historial de predicciones (analista o admin). Las
+	// ejecuciones y /admin/* ya quedan cubiertas arriba (solo admin).
+	{http.MethodGet, "/impacto/", accesoAutenticado},
+	{http.MethodGet, "/predicciones", accesoAutenticado},
 }
 
 // nivelDeRuta busca la regla que aplica; por defecto se exige autenticación.

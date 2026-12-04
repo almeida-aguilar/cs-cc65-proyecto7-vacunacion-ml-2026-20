@@ -16,7 +16,9 @@ Todas las rutas exigen `Authorization: Bearer <token>` salvo las marcadas como p
 | `POST /predict` | analista o admin | Una persona `{"entrada":[...]}` o un lote `{"columnas":[...],"filas":[[...],...]}` (máx. 1000; `columnas` opcional). Son 50 variables sin escalar, en el orden de `data/modelo/columnas.json`. Una persona devuelve probabilidad, clase, umbral, latencia y origen (`calculo`/`cache`); un lote devuelve `predicciones` en el mismo orden, `total`, `positivas` y la latencia del lote |
 | `POST /train` | solo admin | Entrena en los nodos ML por TCP (hiperparámetros opcionales). Responde `202` con el ID; solo uno a la vez (`409` si ya hay otro) |
 | `GET /metrics` | solo admin | Modelo vigente, clúster (nodos, entrenando), API (mediana/p95 de latencia, goroutines, memoria), última ejecución, métricas por época y evaluación |
-| `GET /ws?token=...` | analista o admin | WebSocket con eventos JSON: `conectado`, `prediccion`, `prediccion_lote`, `inicio`, `progreso`, `fin`, `error` y `metricas` (cada 5 s) |
+| `GET /ws?token=...` | analista o admin | WebSocket con eventos JSON: `conectado`, `prediccion`, `prediccion_lote`, `inicio`, `progreso`, `fin`, `error`, `metricas` (cada 5 s, con `nodos_detalle`) y `log` |
+| `GET /impacto/resumen`, `GET /impacto/territorios`, `GET /predicciones` | analista o admin | Impacto social e historial (TB2 #50, ver abajo) |
+| `GET /ejecuciones`, `GET /ejecuciones/{id}`, `GET /ejecuciones/{id}/metricas`, `GET /admin/logs`, `GET /admin/escalamiento` | solo admin | Administración y telemetría (TB2 #50, ver abajo) |
 | `GET /docs`, `GET /openapi.yaml` | público | Swagger UI (botón **Authorize** para el token) y especificación |
 
 Los errores son siempre `{"error": "..."}` con el código HTTP adecuado (400, 401, 403, 409, 429, 503). Cada respuesta incluye la cabecera `X-Latencia-ms`; los 429 incluyen `Retry-After`. CORS solo para los orígenes de `ORIGENES_PERMITIDOS` (por defecto `http://localhost:3000` y `http://localhost:5173`), con `Vary: Origin`. Límite de 600 peticiones por minuto e IP (`LIMITE_PETICIONES`).
@@ -93,3 +95,42 @@ go run ./cmd/latencia -url http://localhost:8080/predict/persona -cuerpo docs/ej
 ## Pruebas
 
 `mise run test:api` (con `-race`): todas las pruebas obtienen un token con un helper (`tokenDePrueba`); además 401/403/429, login, CORS y WebSocket con y sin token (ver [seguridad.md](seguridad.md)); validación de entradas, predicción y persistencia, 200 predicciones concurrentes, caché, Swagger, métricas, `/catalogos` y `/predict/persona` (vector de prueba-p1, factores, validaciones, caché compartida con `/predict`, evento WebSocket y peticiones concurrentes), 409/400/503 y **entrenamiento de extremo a extremo con 2 nodos TCP reales** con progreso por WebSocket.
+`mise run test:api` (con `-race`): todas las pruebas obtienen un token con un helper (`tokenDePrueba`); además 401/403/429, login, CORS y WebSocket con y sin token (ver [seguridad.md](seguridad.md)); validación de entradas, predicción y persistencia, 200 predicciones concurrentes, caché, Swagger, métricas, 409/400/503 y **entrenamiento de extremo a extremo con 2 nodos TCP reales** con progreso por WebSocket.
+
+## Endpoints para la SPA (TB2 #50)
+
+Especificación en las secciones 4 a 6 de [contrato_api_tb2.md](contrato_api_tb2.md).
+
+| Ruta | Detalle |
+|---|---|
+| `GET /impacto/resumen` | `internal/impacto/datos/resumen.json` embebido (`go:embed`), tal cual. |
+| `GET /impacto/territorios` | `nivel` obligatorio; `departamento`, `zona`, `orden` (`tasa`/`por_recuperar`), `limite` (25, máx. 2000), `min_personas`. Ordena de mayor a menor (desempate: más personas). Agrega `total` (antes del límite) y `sin_censo` en Madre de Dios. Parámetro inválido o departamento inexistente → 400. Lógica en `internal/impacto/consultas.go`: los JSON se leen una vez y luego solo se consultan (sin mutex). |
+| `GET /ejecuciones?limite=20` | Más recientes primero (máx. 100). `GET /ejecuciones/{id}` devuelve la ejecución; `/metricas` añade sus métricas por época. 404 si no existe. |
+| `GET /predicciones?limite=50` | Últimas predicciones guardadas (máx. 200), más recientes primero. Lee el repositorio: no afecta a `/predict`. |
+| `GET /admin/logs?limite=200` | Búfer circular de las últimas 200 líneas del `Log` de la API (`origen` `api`) y de los cambios de estado de los nodos (`cluster`), en orden cronológico. Cada línea se emite también como evento `log` por `/ws`. |
+| `GET /admin/escalamiento` | Filas de `escalamiento_cluster*.csv` con `speedup` = segundos de 1 nodo de la misma serie ÷ segundos. |
+| `GET /metrics` | Además de lo anterior: `cluster.nodos_detalle`, `api.latencia.serie` (últimas 100 latencias de `/predict`, en orden) y `evaluacion_referencia` (`reports/go/completo_metricas.json`). |
+
+**Telemetría de los nodos.** Cada `cmd/nodo` sirve `GET /estado` en `PUERTO_ESTADO` (flag `-puerto-estado`, 9101 por defecto; 0 lo desactiva) con `{id, filas, cpu_pct, memoria_mb, goroutines, segundos_activo}`, en un servidor HTTP aparte del TCP de `logreg`. `cpu_pct` = Δ(tiempo de CPU usuario + sistema del proceso) ÷ (Δ tiempo real × núcleos) × 100, medido cada 2 s (`getrusage` en Linux/macOS, `GetProcessTimes` en Windows; la resolución de cada sistema difiere, así que los valores no son idénticos entre plataformas). La API lanza una goroutine por nodo que consulta `/estado` cada 5 s con 1 s de tiempo máximo y se detiene con el contexto del servidor; el último estado (`healthy`, `caido` o `desconocido` antes de la primera respuesta) se guarda con un mutex. La dirección es el host de `NODOS` con `PUERTO_ESTADO`, o la lista explícita de `NODOS_ESTADO` (flag `-nodos-estado`, mismo orden que `NODOS`).
+
+**Evidencias embebidas.** `reports/` no entra en la imagen Docker, así que `internal/api/datos/` guarda copias de `reports/pc4/escalamiento_cluster.csv`, `reports/pc4/escalamiento_cluster_1core.csv` y `reports/go/completo_metricas.json` (excepciones en `.gitignore` y `.dockerignore`). Tras regenerar esos reportes, refréscalas desde la raíz:
+
+```bash
+cp reports/pc4/escalamiento_cluster*.csv reports/go/completo_metricas.json internal/api/datos/
+```
+
+```bash
+TOKEN=$(curl -s localhost:8080/auth/login -H 'Content-Type: application/json' \
+  -d '{"correo":"franz.toledo@correo.pe","contrasena":"vacunarisk2026","rol":"admin"}' | jq -r .token)
+H="Authorization: Bearer $TOKEN"
+curl -H "$H" localhost:8080/impacto/resumen
+curl -H "$H" 'localhost:8080/impacto/territorios?nivel=provincia&zona=rural&orden=por_recuperar&limite=10'
+curl -H "$H" 'localhost:8080/impacto/territorios?nivel=distrito&departamento=LORETO&min_personas=500'
+curl -H "$H" 'localhost:8080/ejecuciones?limite=5'
+curl -H "$H" localhost:8080/ejecuciones/ej-000001/metricas
+curl -H "$H" 'localhost:8080/predicciones?limite=20'
+curl -H "$H" 'localhost:8080/admin/logs?limite=50'
+curl -H "$H" localhost:8080/admin/escalamiento
+curl -H "$H" localhost:8080/metrics | jq '.cluster.nodos_detalle, .api.latencia.serie'
+curl localhost:9101/estado                       # telemetría directa de un nodo
+```

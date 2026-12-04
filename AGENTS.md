@@ -68,8 +68,10 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `src/analisis_eda.py`, `src/exploracion/` | Tablas/figuras del EDA. |
 | `internal/cargador/` | Cargador concurrente de CSV en Go + tests. |
 | `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/predict/persona`, `/catalogos`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). |
+| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). TB2 #50: `/impacto/*`, `/predicciones`, `/ejecuciones*`, `/admin/logs`, `/admin/escalamiento`, sondeo de `/estado` de los nodos y búfer de logs; `internal/api/datos/` embebe copias de `reports/pc4/escalamiento_cluster*.csv` y `reports/go/completo_metricas.json`. |
+| `internal/impacto/consultas.go` | Consultas de impacto sobre `internal/impacto/datos/` embebidos (`go:embed`): resumen y territorios con filtros, orden, límite y prioridad + tests. |
 | `internal/seguridad/` | JWT HS256 con la librería estándar, contraseñas bcrypt, limitador por IP con limpieza periódica e IP real tras proxy + tests (ver `docs/seguridad.md`). |
-| `cmd/api/` | Ejecutable de la API (flags o variables de entorno `NODOS`, `MONGO_URI`, `MONGO_BASE`, `PUERTO_API`, `MODELO`, `JWT_SECRETO`, `JWT_DURACION`, `ORIGENES_PERMITIDOS`, `LIMITE_PETICIONES`, `CONFIAR_PROXY`; `-usuarios-desarrollo` solo para desarrollo). |
+| `cmd/api/` | Ejecutable de la API (flags o variables de entorno `NODOS`, `NODOS_ESTADO`, `PUERTO_ESTADO`, `MONGO_URI`, `MONGO_BASE`, `PUERTO_API`, `MODELO`, `JWT_SECRETO`, `JWT_DURACION`, `ORIGENES_PERMITIDOS`, `LIMITE_PETICIONES`, `CONFIAR_PROXY`; `-usuarios-desarrollo` solo para desarrollo). |
 | `cmd/latencia/`, `cmd/escalamiento/` | Evidencias PC4: latencia de `/predict` (con `-token` o `-correo`/`-contrasena`) y escalamiento con 1, 2 y 4 nodos (ver `reports/pc4/README.md`). |
 | `internal/cache/` | Caché Redis (`api.Cache`/`CachePesos`): predicciones y pesos con TTL, cortacircuitos + tests con miniredis (ver `docs/redis.md`). |
 | `internal/almacen/` | Entidades y repositorio de datos (MongoDB y memoria), incluido `Usuario` (correo único) + tests. |
@@ -79,7 +81,7 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `cmd/benchmark/` | Mide carga y entrenamiento con 1, 2, 4, 8 y todos los núcleos. |
 | `cmd/coordinador/` | Entrena distribuido y guarda modelo + reporte del servidor. |
 | `spa/` | SPA VacunaRisk (React + TypeScript + Vite + Tailwind): login con JWT, rutas por rol, cliente `/api`, WebSocket compartido y modo simulado; nginx y Dockerfile propios (ver `spa/README.md`). |
-| `cmd/nodo/` | Worker ML: sirve un fragmento del CSV por TCP al coordinador. |
+| `cmd/nodo/` | Worker ML: sirve un fragmento del CSV por TCP al coordinador y su telemetría por HTTP en `GET /estado` (`PUERTO_ESTADO`, 9101). |
 | `Dockerfile`, `docker-compose.yml` | Imagen única y clúster Compose (mongo, seed, redis, nodo1/2, coordinador, api reservada); `.env.example`. |
 | `reports/` | Informes, métricas, figuras y reportes de Go versionados. |
 | `docs/` | Resumen del caso, preprocesamiento, plan PC4 y protocolo TCP. |
