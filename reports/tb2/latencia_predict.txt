@@ -1,0 +1,50 @@
+# Latencia predict a través de nginx (TB2 #55)
+inicio: 2026-12-04T09:33:33-05:00  fin: 2026-12-04T09:43:03-05:00
+base: http://localhost:3000/api  n: 200  calentamiento: 3  pausa entre corridas: 61 s
+modelo: ejecución 6b12cf3fbf77b5bd6c81b9db: 2 nodos, 20000 filas, 0.03 s
+
+## 1.ª llamada de cada vector (cálculo, sin caché) — predict_calculo
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict -cuerpo docs/ejemplos/prueba-p1.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre predict_calculo -variar entrada
+Midiendo POST http://localhost:3000/api/predict: 200 peticiones (+3 de calentamiento), concurrencia 1, variar "entrada"
+Exitosas 200/200 | errores 0 | mediana 1.18 ms | p95 1.83 ms | p99 1.94 ms | mín 0.50 ms | máx 2.19 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: calculo=200
+Resolución del reloj monotónico: 0.520 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Repetición: caché Redis — predict_cache
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict -cuerpo docs/ejemplos/prueba-p1.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre predict_cache -variar entrada
+Midiendo POST http://localhost:3000/api/predict: 200 peticiones (+3 de calentamiento), concurrencia 1, variar "entrada"
+Exitosas 200/200 | errores 0 | mediana 0.98 ms | p95 1.41 ms | p99 1.67 ms | mín 0.50 ms | máx 1.92 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: cache=200
+Resolución del reloj monotónico: 0.524 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Caché vaciada (FLUSHDB): fallback a MongoDB — predict_mongo
+$ docker compose exec -T redis redis-cli FLUSHDB → OK (código 0)
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict -cuerpo docs/ejemplos/prueba-p1.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre predict_mongo -variar entrada
+Midiendo POST http://localhost:3000/api/predict: 200 peticiones (+3 de calentamiento), concurrencia 1, variar "entrada"
+Exitosas 200/200 | errores 0 | mediana 1.36 ms | p95 2.14 ms | p99 2.41 ms | mín 0.50 ms | máx 2.53 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: mongo=200
+Resolución del reloj monotónico: 0.515 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Lote de 30 filas (siempre cálculo, sin caché) — predict_lote30
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://localhost:3000/api/predict -cuerpo data/prueba/predicciones.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre predict_lote30
+Midiendo POST http://localhost:3000/api/predict: 200 peticiones (+3 de calentamiento), concurrencia 1, variar ""
+Exitosas 200/200 | errores 0 | mediana 49.95 ms | p95 60.02 ms | p99 60.79 ms | mín 47.89 ms | máx 61.01 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: sin campo origen
+Resolución del reloj monotónico: 0.523 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0
+
+## Lote de 30 filas por 127.0.0.1 (IPv4) — predict_lote30_ipv4
+$ API_TOKEN=<token de analista> go run ./cmd/latencia -url http://127.0.0.1:3000/api/predict -cuerpo data/prueba/predicciones.json -n 200 -calentamiento 3 -concurrencia 1 -salida reports\tb2\latencia -nombre predict_lote30_ipv4
+Midiendo POST http://127.0.0.1:3000/api/predict: 200 peticiones (+3 de calentamiento), concurrencia 1, variar ""
+Exitosas 200/200 | errores 0 | mediana 1.59 ms | p95 2.24 ms | p99 2.88 ms | mín 1.04 ms | máx 4.90 ms | cumple < 100 ms: true
+Origen de las respuestas exitosas: sin campo origen
+Resolución del reloj monotónico: 0.524 ms
+Resultados guardados en reports\tb2\latencia
+código de salida: 0

@@ -1,0 +1,26 @@
+# go test -race -count=1 ./... (TB2 #55)
+fecha: 2026-12-04T09:46:27-05:00
+imagen: golang:1.22 (go version go1.22.12 linux/amd64)
+anfitrión: Windows 10 (Docker Desktop, contenedor Linux)
+comando: docker run --rm -e GOFLAGS=-buildvcs=false -v <repo>:/app -w /app golang:1.22 ...
+
+$ go test -race -count=1 ./...
+?   	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/seed	[no test files]
+?   	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal	[no test files]
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/api	1.032s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/benchmark	1.026s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/coordinador	1.027s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/entrenar	1.028s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/escalamiento	1.087s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/latencia	1.089s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/cmd/nodo	1.098s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/almacen	1.031s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/api	28.501s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/cache	1.196s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/cargador	1.373s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/coordinador	1.136s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/impacto	1.444s
+ok  	github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/seguridad	6.676s
+
+código de salida: 0
+duración total: 32 s

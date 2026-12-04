@@ -22,6 +22,10 @@ modelo_*.json
 # Corridas con datos simulados
 reports/go/prueba*
 reports/pc4/prueba*
+reports/tb2/prueba_*
+docs/capturas/tb2/fallo_*
+# Capturas previas del modo simulado de la SPA (no son evidencia del stack real)
+docs/capturas/tb2/simulado/
 
 # mise (gestor de herramientas y orquestador)
 .venv/

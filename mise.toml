@@ -280,3 +280,26 @@ run = "python src/prueba_e2e_tb2.py"
 [tasks."tb2:limpiar"]
 description = "Baja el stack del TB2 y borra sus volúmenes (usuarios, caché y modelo)"
 run = "docker compose --profile entrenamiento --profile api --profile spa down -v"
+
+# ---------------------------------------------------------------------------
+# Evidencias (TB2 #55): evaluación experimental, siempre a través de nginx
+# ---------------------------------------------------------------------------
+
+[tasks."tb2:latencia"]
+description = "Mide /predict y /predict/persona por nginx (cálculo, caché Redis, caché vaciada) y guarda reports/tb2/latencia_* (stack levantado; ~11 min)"
+raw_args = true
+run = "python src/medir_latencia_tb2.py"
+
+[tasks."tb2:race"]
+description = "go vet, gofmt -l y go test -race -count=1 ./... en golang:1.22 (Linux, Docker); guarda reports/tb2/race_test.txt y vet_gofmt.txt"
+raw_args = true
+run = "python src/verificar_go_tb2.py"
+
+[tasks."tb2:impacto"]
+description = "Calcula la respuesta de impacto social (reports/tb2/impacto_resultados.json) y verifica docs/respuesta_impacto_social.md"
+run = "python src/analisis_impacto.py --verificar-doc"
+
+[tasks."tb2:capturas"]
+description = "Recorre la SPA con Playwright (Chrome) y guarda docs/capturas/tb2/*.png (stack levantado; detiene y levanta nodo2)"
+raw_args = true
+run = "python src/capturas_tb2.py"

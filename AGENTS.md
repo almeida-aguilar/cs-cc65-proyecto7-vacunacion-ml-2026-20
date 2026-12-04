@@ -70,12 +70,11 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `src/benchmark_workers.py`, `src/grafica_benchmark.py` | Evidencia de speedup de la fase MAP y su gráfica. |
 | `src/analisis_eda.py`, `src/exploracion/` | Tablas/figuras del EDA. |
 | `internal/cargador/` | Cargador concurrente de CSV en Go + tests. |
-| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/predict/persona`, `/catalogos`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). |
-| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). TB2 #50: `/impacto/*`, `/predicciones`, `/ejecuciones*`, `/admin/logs`, `/admin/escalamiento`, sondeo de `/estado` de los nodos y búfer de logs; `internal/api/datos/` embebe copias de `reports/pc4/escalamiento_cluster*.csv` y `reports/go/completo_metricas.json`. |
+| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/predict/persona`, `/catalogos`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). TB2 #50: `/impacto/*`, `/predicciones`, `/ejecuciones*`, `/admin/logs`, `/admin/escalamiento`, sondeo de `/estado` de los nodos y búfer de logs; `internal/api/datos/` embebe copias de `reports/pc4/escalamiento_cluster*.csv` y `reports/go/completo_metricas.json`. |
 | `internal/impacto/consultas.go` | Consultas de impacto sobre `internal/impacto/datos/` embebidos (`go:embed`): resumen y territorios con filtros, orden, límite y prioridad + tests. |
 | `internal/seguridad/` | JWT HS256 con la librería estándar, contraseñas bcrypt, limitador por IP con limpieza periódica e IP real tras proxy + tests (ver `docs/seguridad.md`). |
 | `cmd/api/` | Ejecutable de la API (flags o variables de entorno `NODOS`, `NODOS_ESTADO`, `PUERTO_ESTADO`, `MONGO_URI`, `MONGO_BASE`, `PUERTO_API`, `MODELO`, `JWT_SECRETO`, `JWT_DURACION`, `ORIGENES_PERMITIDOS`, `LIMITE_PETICIONES`, `CONFIAR_PROXY`; `-usuarios-desarrollo` solo para desarrollo). |
-| `cmd/latencia/`, `cmd/escalamiento/` | Evidencias PC4: latencia de `/predict` (con `-token` o `-correo`/`-contrasena`) y escalamiento con 1, 2 y 4 nodos (ver `reports/pc4/README.md`). |
+| `cmd/latencia/`, `cmd/escalamiento/` | Evidencias PC4: latencia de `/predict` (con `-token` o `-correo`/`-contrasena`) y escalamiento con 1, 2 y 4 nodos (ver `reports/pc4/README.md`). Desde TB2 #55 `cmd/latencia` también acepta `-variar` (cuerpo distinto por petición para medir sin caché), `-concurrencia`, `-nombre` y reporta p99, errores, `origen` de cada respuesta y la resolución del reloj. |
 | `internal/cache/` | Caché Redis (`api.Cache`/`CachePesos`): predicciones y pesos con TTL, cortacircuitos + tests con miniredis (ver `docs/redis.md`). |
 | `internal/almacen/` | Entidades y repositorio de datos (MongoDB y memoria), incluido `Usuario` (correo único) + tests. |
 | `cmd/seed/` | Inserta registros de prueba en MongoDB y hace upsert de los usuarios de prueba (`SEED_CONTRASENA`). |
@@ -86,8 +85,10 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `spa/` | SPA VacunaRisk (React + TypeScript + Vite + Tailwind): login con JWT, rutas por rol, cliente `/api`, WebSocket compartido y modo simulado; nginx y Dockerfile propios (ver `spa/README.md`). |
 | `cmd/nodo/` | Worker ML: sirve un fragmento del CSV por TCP al coordinador y su telemetría por HTTP en `GET /estado` (`PUERTO_ESTADO`, 9101). |
 | `Dockerfile`, `docker-compose.yml` | Imagen única y Compose completo: mongo, seed, redis, nodo1/2, coordinador (perfil `entrenamiento`), api (perfil `api`) y spa (perfil `spa`), con healthchecks y `depends_on`; `.env.example` comentado (`JWT_SECRETO` obligatorio; `cmd/api/secreto.go` rechaza el marcador). Solo la SPA se publica fuera de `127.0.0.1` (ver `docs/docker_tb2.md`). |
-| `src/prueba_e2e_tb2.py` | Prueba de extremo a extremo del stack Compose a través de nginx (solo biblioteca estándar); guarda `reports/tb2/e2e_resultado.json`. |
-| `reports/tb2/` | Evidencias del despliegue TB2: `docker_compose_ps.txt`, `docker_logs.txt`, `e2e_resultado.json`, `build_tiempos.txt` (solo texto y JSON). |
+| `src/prueba_e2e_tb2.py` | Prueba de extremo a extremo del stack Compose a través de nginx (solo biblioteca estándar); desde #55 incluye 401/403, CORS, `/ws`, 409 y los 429 (`--sin-limites` los omite); guarda `reports/tb2/e2e_resultado.json`. |
+| `src/medir_latencia_tb2.py`, `src/verificar_go_tb2.py`, `src/analisis_impacto.py`, `src/capturas_tb2.py` | Evaluación del TB2 (#55): latencia por nginx (cálculo, caché, caché vaciada), `go vet`/`gofmt`/`go test -race` en `golang:1.22`, cifras de impacto social que verifican `docs/respuesta_impacto_social.md`, y capturas de la SPA con Playwright (`docs/capturas/tb2/`). Tareas `mise run tb2:latencia`, `tb2:race`, `tb2:impacto`, `tb2:capturas`. |
+| `reports/tb2/` | Evidencias del TB2 (solo texto, JSON y Markdown; índice y comandos en `reports/tb2/README.md`): despliegue (#54) y evaluación (#55): latencias, `race_test.txt`, `vet_gofmt.txt`, `impacto_resultados.json`, `pruebas_funcionales.md`, `capturas_resultado.json`. |
+| `docs/respuesta_impacto_social.md` | Respuesta a la pregunta de impacto social; sus tablas las escribe y verifica `src/analisis_impacto.py`. |
 | `reports/` | Informes, métricas, figuras y reportes de Go versionados. |
 | `docs/` | Resumen del caso, preprocesamiento, plan PC4 y protocolo TCP. |
 
@@ -135,6 +136,8 @@ mise run test:go      # todas las pruebas Go con -race y sin caché
 mise run test:cargador  # también: test:benchmark, test:entrenar, test:nodo
 mise run tb2:up       # Compose completo (SPA :3000, API, nodos, Mongo, Redis); necesita .env
 mise run tb2:e2e      # prueba de extremo a extremo; tb2:limpiar baja todo con -v
+mise run tb2:latencia # latencias por nginx (~11 min); tb2:race (vet, gofmt, -race en Linux)
+mise run tb2:impacto  # cifras de impacto social; tb2:capturas (Playwright + Chrome)
 mise run pipeline     # pasos de datos en orden
 mise run train        # reenvía flags: mise run train -max-filas 10000
 mise run bench        # reenvía flags: mise run bench -salida reports/go/prueba_benchmark.csv
