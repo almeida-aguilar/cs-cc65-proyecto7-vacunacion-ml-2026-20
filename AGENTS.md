@@ -60,6 +60,7 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `src/enriquecer_rural.py` | Cruce con la tabla de ruralidad. |
 | `src/construir_dataset.py` | Tres pasadas sobre las particiones: estadísticas, imputación/derivadas/muestreo estratificado y ensamblado final. |
 | `src/exportar_para_modelo.py` | Genera `data/modelo/{train,valid}_{raw,scaled}.csv` y `columnas.json`. |
+| `src/exportar_impacto.py`, `src/verificar_codificacion.py` | Generan y verifican `internal/impacto/datos/` (`codificacion.json`, `territorios.json`, `resumen.json`): agregados versionados para `/catalogos`, `/predict/persona` e `/impacto/*` (ver `docs/datos_impacto.md`). |
 | `src/benchmark_workers.py`, `src/grafica_benchmark.py` | Evidencia de speedup de la fase MAP y su gráfica. |
 | `src/analisis_eda.py`, `src/exploracion/` | Tablas/figuras del EDA. |
 | `internal/cargador/` | Cargador concurrente de CSV en Go + tests. |

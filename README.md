@@ -32,6 +32,7 @@ Tareas principales:
 | `mise run train` / `mise run bench` | Entrenamiento y benchmark; reenvían flags, p. ej. `mise run train -max-filas 10000` |
 | `mise run train:prueba` / `mise run bench:prueba` | Corridas cortas con prefijos seguros para no sobrescribir reportes reales |
 | `mise run reportes` | Regenera el benchmark de Go, su figura y el EDA (pesado) |
+| `mise run data:impacto` | Genera `internal/impacto/datos/*.json` (codificación, territorios, resumen) y verifica 1000 vectores; ver [docs/datos_impacto.md](docs/datos_impacto.md) |
 | `mise run data:prueba` | Crea `data/prueba/nodo1.csv`, `nodo2.csv` y `predicciones.json` (reales o sintéticos) |
 | `mise run pc4:escalamiento` | Entrena con 1, 2 y 4 nodos TCP locales y guarda `reports/pc4/escalamiento_cluster.csv` (flag `-workers-nodo` para limitar los núcleos de cada nodo) |
 | `mise run pc4:latencia` | Mide la latencia de `/predict` (API levantada) y guarda `reports/pc4/latencia_*` |
