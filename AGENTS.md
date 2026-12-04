@@ -27,9 +27,12 @@ sí está implementado** en `internal/coordinador` y `cmd/coordinador` (PC4, ver
 (`internal/seguridad`, ver `docs/seguridad.md`; contrato con la SPA en
 `docs/contrato_api_tb2.md`). MongoDB está implementado como repositorio (`internal/almacen`, ver
 `docs/base_de_datos.md`). Docker Compose existe (`Dockerfile`, `docker-compose.yml`,
-`docs/docker_pc4.md`: Mongo, Redis y 2 nodos ML; la API se levanta con el perfil `api`). La caché Redis
-(#31) está implementada en `internal/cache` (ver `docs/redis.md`); la SPA base (`spa/`, issue #51) ya existe; sus pantallas se
-construyen en #52 y #53. No des por existentes las partes pendientes de TB2. La documentación vigente de la Parte A es
+`docs/docker_pc4.md`: Mongo, Redis y 2 nodos ML; la API se levanta con el perfil `api`). El
+despliegue completo del TB2 (#54: `docker compose --profile api --profile spa up -d --build`,
+healthchecks en todos los servicios, solo la SPA pública y `JWT_SECRETO` obligatorio) está en
+`docs/docker_tb2.md`, con la prueba de extremo a extremo `src/prueba_e2e_tb2.py` (`mise run tb2:e2e`). La caché Redis
+(#31) está implementada en `internal/cache` (ver `docs/redis.md`); la SPA (`spa/`, issues #51 a #53) incluye login con JWT, las pantallas de
+usuario y las de administración. No des por existentes las partes pendientes de TB2. La documentación vigente de la Parte A es
 `reports/informe_limpieza_y_analisis.md`; el resumen con la muestra por filas
 quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 
@@ -82,7 +85,9 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `cmd/coordinador/` | Entrena distribuido y guarda modelo + reporte del servidor. |
 | `spa/` | SPA VacunaRisk (React + TypeScript + Vite + Tailwind): login con JWT, rutas por rol, cliente `/api`, WebSocket compartido y modo simulado; nginx y Dockerfile propios (ver `spa/README.md`). |
 | `cmd/nodo/` | Worker ML: sirve un fragmento del CSV por TCP al coordinador y su telemetría por HTTP en `GET /estado` (`PUERTO_ESTADO`, 9101). |
-| `Dockerfile`, `docker-compose.yml` | Imagen única y clúster Compose (mongo, seed, redis, nodo1/2, coordinador, api reservada); `.env.example`. |
+| `Dockerfile`, `docker-compose.yml` | Imagen única y Compose completo: mongo, seed, redis, nodo1/2, coordinador (perfil `entrenamiento`), api (perfil `api`) y spa (perfil `spa`), con healthchecks y `depends_on`; `.env.example` comentado (`JWT_SECRETO` obligatorio; `cmd/api/secreto.go` rechaza el marcador). Solo la SPA se publica fuera de `127.0.0.1` (ver `docs/docker_tb2.md`). |
+| `src/prueba_e2e_tb2.py` | Prueba de extremo a extremo del stack Compose a través de nginx (solo biblioteca estándar); guarda `reports/tb2/e2e_resultado.json`. |
+| `reports/tb2/` | Evidencias del despliegue TB2: `docker_compose_ps.txt`, `docker_logs.txt`, `e2e_resultado.json`, `build_tiempos.txt` (solo texto y JSON). |
 | `reports/` | Informes, métricas, figuras y reportes de Go versionados. |
 | `docs/` | Resumen del caso, preprocesamiento, plan PC4 y protocolo TCP. |
 
@@ -128,6 +133,8 @@ mise run check        # vet + go test -race (igual que CI)
 mise run test:cluster # pruebas del cluster con 2 nodos TCP, -race y sin caché
 mise run test:go      # todas las pruebas Go con -race y sin caché
 mise run test:cargador  # también: test:benchmark, test:entrenar, test:nodo
+mise run tb2:up       # Compose completo (SPA :3000, API, nodos, Mongo, Redis); necesita .env
+mise run tb2:e2e      # prueba de extremo a extremo; tb2:limpiar baja todo con -v
 mise run pipeline     # pasos de datos en orden
 mise run train        # reenvía flags: mise run train -max-filas 10000
 mise run bench        # reenvía flags: mise run bench -salida reports/go/prueba_benchmark.csv

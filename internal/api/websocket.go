@@ -94,6 +94,8 @@ func (s *Servidor) especificacion(w http.ResponseWriter, r *http.Request) {
 }
 
 // paginaSwagger carga Swagger UI desde un CDN y le indica el contrato local.
+// La URL del contrato es relativa para que funcione igual en /docs (directo a
+// la API) y en /api/docs (a través del nginx de la SPA).
 const paginaSwagger = `<!doctype html>
 <html lang="es">
 <head>
@@ -106,7 +108,7 @@ const paginaSwagger = `<!doctype html>
   <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
   <script>
     window.onload = function () {
-      window.ui = SwaggerUIBundle({ url: "/openapi.yaml", dom_id: "#swagger-ui", persistAuthorization: true });
+      window.ui = SwaggerUIBundle({ url: "openapi.yaml", dom_id: "#swagger-ui", persistAuthorization: true });
     };
   </script>
 </body>

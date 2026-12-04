@@ -1,0 +1,22 @@
+Tiempos de construcción y arranque del stack TB2 (issue #54)
+Fecha: 2026-12-04
+Equipo: Windows 11 Pro + Docker Desktop 29.0.1 (WSL2), 16 CPU, 16 GB RAM; Docker Compose v2.40.3
+Comando de arranque: docker compose --profile api --profile spa up -d --wait
+Antes de cada medición: docker compose --profile api --profile spa down -v (volúmenes borrados)
+
+1) En frío (sin caché de capas; imágenes base golang:1.22-alpine, alpine:3.20,
+   node:22-alpine, nginx:1.27-alpine, mongo:7 y redis:7-alpine ya descargadas)
+   docker compose --profile api --profile spa build --no-cache   31 s
+   up -d --wait hasta que todo está healthy                       20 s
+   Total                                                          51 s
+
+2) Con caché de capas (sin cambios en el código)
+   docker compose --profile api --profile spa up -d --build --wait   23 s
+   (casi todo es la espera de los healthchecks: mongo, seed, nodos, api y spa en cadena)
+
+Tamaño de las imágenes
+   vacunas-ml:local    67.3 MB  (8 binarios Go en /app/bin, sin data/ ni .env)
+   vacunas-spa:local   74.4 MB  (nginx 1.27 + build estático de Vite)
+
+Nota: la primera descarga de las imágenes base depende de la conexión y no se
+incluye en (1).

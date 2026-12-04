@@ -95,11 +95,11 @@ Docker (solo expone contadores, sin datos de personas).
 
 | Variable | Flag de `cmd/api` | Por defecto | Uso |
 |---|---|---|---|
-| `JWT_SECRETO` | `-jwt-secreto` | aleatorio (con aviso) | Secreto HS256, ≥ 32 caracteres. Sin él los tokens no sobreviven a un reinicio. Prefiere la variable: el flag se ve en la lista de procesos |
+| `JWT_SECRETO` | `-jwt-secreto` | aleatorio (con aviso) | Secreto HS256, ≥ 32 caracteres. Sin él los tokens no sobreviven a un reinicio. La API rechaza el marcador de `.env.example` (`CAMBIA_ESTE_SECRETO...`) y en Docker Compose es obligatorio (`docs/docker_tb2.md`). Prefiere la variable: el flag se ve en la lista de procesos |
 | `JWT_DURACION` | `-jwt-duracion` | `8h` | Vigencia del token |
 | `ORIGENES_PERMITIDOS` | `-origenes` | `http://localhost:3000,http://localhost:5173` | Orígenes CORS, separados por comas |
 | `LIMITE_PETICIONES` | `-limite-peticiones` | `600` | Peticiones por IP y minuto (el login siempre 10) |
-| `CONFIAR_PROXY` | `-confiar-proxy` | `false` (`true` en Compose) | Tomar la IP de `X-Real-IP`/`X-Forwarded-For`. Actívalo solo si la API está detrás de nginx: si además se expone directo, un cliente podría falsificar su IP |
+| `CONFIAR_PROXY` | `-confiar-proxy` | `false` (`true` en Compose) | Tomar la IP de `X-Real-IP`/`X-Forwarded-For`. Actívalo solo si la API está detrás de nginx: si además se expone directo, un cliente podría falsificar su IP. Por eso Compose publica la API solo en `127.0.0.1` |
 | `USUARIOS_DESARROLLO` | `-usuarios-desarrollo` | `false` | **Solo desarrollo**: sin `-mongo`, crea los usuarios de prueba en memoria |
 | `SEED_CONTRASENA` | `-contrasena` (`cmd/seed`) | `vacunarisk2026` (con aviso) | Contraseña de los usuarios de prueba (`cmd/seed` y `-usuarios-desarrollo`) |
 
