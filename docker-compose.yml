@@ -29,6 +29,9 @@ services:
   seed:
     <<: *imagen-ml
     command: ["/app/bin/seed", "-mongo", "${MONGO_URI:-mongodb://mongo:27017}", "-base", "${MONGO_BASE:-vacunas_prueba}"]
+    environment:
+      # Contraseña de los usuarios de prueba (upsert por correo, idempotente).
+      SEED_CONTRASENA: ${SEED_CONTRASENA:-}
     restart: "no"
     depends_on:
       mongo:
@@ -120,6 +123,14 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       REDIS_TTL: ${REDIS_TTL:-300s}
       NODOS: ${NODOS:-nodo1:9001,nodo2:9001}
+      # Seguridad (docs/seguridad.md). Sin JWT_SECRETO la API genera uno
+      # aleatorio y los tokens dejan de valer al reiniciar el contenedor.
+      JWT_SECRETO: ${JWT_SECRETO:-}
+      JWT_DURACION: ${JWT_DURACION:-8h}
+      ORIGENES_PERMITIDOS: ${ORIGENES_PERMITIDOS:-http://localhost:3000,http://localhost:5173}
+      LIMITE_PETICIONES: ${LIMITE_PETICIONES:-600}
+      # La SPA llega a través de nginx, que pone la IP real en X-Real-IP.
+      CONFIAR_PROXY: "true"
     depends_on:
       mongo:
         condition: service_healthy

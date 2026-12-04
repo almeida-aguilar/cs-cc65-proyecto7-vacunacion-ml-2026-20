@@ -27,7 +27,7 @@ func TestMedirContraServidor(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	muestras := medir(servidor.Client(), servidor.URL, http.MethodPost, []byte(`{"filas":[[1,2]]}`), 10, 3)
+	muestras := medir(servidor.Client(), servidor.URL, http.MethodPost, "", []byte(`{"filas":[[1,2]]}`), 10, 3)
 	if len(muestras) != 10 {
 		t.Fatalf("se esperaban 10 muestras, hay %d", len(muestras))
 	}
@@ -102,8 +102,53 @@ func TestMedirServidorCaido(t *testing.T) {
 	servidor := httptest.NewServer(http.NotFoundHandler())
 	url := servidor.URL
 	servidor.Close()
-	muestras := medir(&http.Client{Timeout: time.Second}, url, http.MethodPost, nil, 2, 0)
+	muestras := medir(&http.Client{Timeout: time.Second}, url, http.MethodPost, "", nil, 2, 0)
 	if len(muestras) != 2 || muestras[0].estado != 0 {
 		t.Errorf("con el servidor caído el estado debe ser 0: %+v", muestras)
+	}
+}
+
+// Con -correo/-contrasena se hace login y el token viaja en cada petición.
+func TestLoginYTokenEnLasPeticiones(t *testing.T) {
+	var sinToken atomic.Int32
+	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/auth/login":
+			var datos map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&datos)
+			if datos["correo"] != "analista@correo.pe" || datos["contrasena"] != "clave" {
+				w.WriteHeader(http.StatusUnauthorized)
+				w.Write([]byte(`{"error":"correo o contraseña incorrectos"}`))
+				return
+			}
+			w.Write([]byte(`{"token":"tok-123"}`))
+		case "/predict":
+			if r.Header.Get("Authorization") != "Bearer tok-123" {
+				sinToken.Add(1)
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.Write([]byte(`{}`))
+		}
+	}))
+	defer servidor.Close()
+
+	direccion, err := urlLogin(servidor.URL + "/predict")
+	if err != nil || direccion != servidor.URL+"/auth/login" {
+		t.Fatalf("URL de login inesperada: %q (%v)", direccion, err)
+	}
+	if detras, _ := urlLogin("http://localhost:3000/api/predict"); detras != "http://localhost:3000/api/auth/login" {
+		t.Errorf("detrás de nginx el login debía usar /api: %q", detras)
+	}
+	if _, err := iniciarSesion(servidor.Client(), direccion, "analista@correo.pe", "mala"); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Errorf("con contraseña incorrecta debía fallar con 401: %v", err)
+	}
+	token, err := iniciarSesion(servidor.Client(), direccion, "analista@correo.pe", "clave")
+	if err != nil || token != "tok-123" {
+		t.Fatalf("login: %q, %v", token, err)
+	}
+	muestras := medir(servidor.Client(), servidor.URL+"/predict", http.MethodPost, token, []byte(`{}`), 3, 1)
+	if r := resumir(muestras, "u", "POST"); r.Exitosas != 3 || sinToken.Load() != 0 {
+		t.Errorf("todas las peticiones debían llevar el token: %+v, sin token %d", r, sinToken.Load())
 	}
 }

@@ -44,7 +44,7 @@ func NuevoMongo(ctx context.Context, uri, nombreBase string) (*Mongo, error) {
 	return repositorio, nil
 }
 
-// AsegurarIndices crea los índices de las tres colecciones si no existen.
+// AsegurarIndices crea los índices de las colecciones si no existen.
 func (m *Mongo) AsegurarIndices(ctx context.Context) error {
 	indices := map[string][]mongo.IndexModel{
 		ColeccionEjecucion: {
@@ -61,6 +61,12 @@ func (m *Mongo) AsegurarIndices(ctx context.Context) error {
 			{Keys: bson.D{{Key: "fecha", Value: -1}}},
 			{Keys: bson.D{{Key: "hash_entrada", Value: 1}, {Key: "fecha", Value: -1}}},
 			{Keys: bson.D{{Key: "ejecucion_id", Value: 1}, {Key: "fecha", Value: -1}}},
+		},
+		ColeccionUsuario: {
+			{
+				Keys:    bson.D{{Key: "correo", Value: 1}},
+				Options: options.Index().SetUnique(true).SetName("correo_unico"),
+			},
 		},
 	}
 	for coleccion, modelos := range indices {
@@ -174,6 +180,67 @@ func (m *Mongo) PrediccionPorHash(ctx context.Context, hash string) (*Prediccion
 		return nil, fmt.Errorf("no se pudo leer la predicción del hash %q: %w", hash, err)
 	}
 	return &prediccion, nil
+}
+
+// InsertarUsuario implementa Repositorio. El índice único de correo convierte
+// un segundo registro con el mismo correo en ErrDuplicado.
+func (m *Mongo) InsertarUsuario(ctx context.Context, usuario *Usuario) error {
+	usuario.Correo = NormalizarCorreo(usuario.Correo)
+	if usuario.ID == "" {
+		usuario.ID = nuevoID()
+	}
+	if usuario.Creado.IsZero() {
+		usuario.Creado = time.Now().UTC()
+	}
+	_, err := m.base.Collection(ColeccionUsuario).InsertOne(ctx, usuario)
+	if mongo.IsDuplicateKeyError(err) {
+		return fmt.Errorf("no se pudo insertar el usuario %q: %w", usuario.Correo, ErrDuplicado)
+	}
+	if err != nil {
+		return fmt.Errorf("no se pudo insertar el usuario %q: %w", usuario.Correo, err)
+	}
+	return nil
+}
+
+// GuardarUsuario implementa Repositorio con un upsert por correo: $set para
+// los datos que cambian y $setOnInsert para el ID y la fecha de creación.
+func (m *Mongo) GuardarUsuario(ctx context.Context, usuario *Usuario) error {
+	usuario.Correo = NormalizarCorreo(usuario.Correo)
+	creado := usuario.Creado
+	if creado.IsZero() {
+		creado = time.Now().UTC()
+	}
+	coleccion := m.base.Collection(ColeccionUsuario)
+	_, err := coleccion.UpdateOne(ctx,
+		bson.M{"correo": usuario.Correo},
+		bson.M{
+			"$set":         bson.M{"nombre": usuario.Nombre, "hash_contrasena": usuario.HashContrasena, "rol": usuario.Rol},
+			"$setOnInsert": bson.M{"_id": nuevoID(), "creado": creado},
+		},
+		options.Update().SetUpsert(true))
+	if err != nil {
+		return fmt.Errorf("no se pudo guardar el usuario %q: %w", usuario.Correo, err)
+	}
+	guardado, err := m.UsuarioPorCorreo(ctx, usuario.Correo)
+	if err != nil {
+		return err
+	}
+	usuario.ID, usuario.Creado = guardado.ID, guardado.Creado
+	return nil
+}
+
+// UsuarioPorCorreo implementa Repositorio.
+func (m *Mongo) UsuarioPorCorreo(ctx context.Context, correo string) (*Usuario, error) {
+	correo = NormalizarCorreo(correo)
+	var usuario Usuario
+	err := m.base.Collection(ColeccionUsuario).FindOne(ctx, bson.M{"correo": correo}).Decode(&usuario)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, fmt.Errorf("no se encontró el usuario %q: %w", correo, ErrNoEncontrado)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("no se pudo leer el usuario %q: %w", correo, err)
+	}
+	return &usuario, nil
 }
 
 // Cerrar implementa Repositorio.

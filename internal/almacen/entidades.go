@@ -1,5 +1,5 @@
 // Package almacen define las entidades que persiste el sistema (ejecuciones de
-// entrenamiento, métricas por época y predicciones) y el repositorio que las
+// entrenamiento, métricas por época, predicciones y usuarios) y el repositorio que las
 // guarda. Hay dos implementaciones: MongoDB (nivel persistente del PC4) y una
 // en memoria, usada en las pruebas para no depender de servicios externos.
 package almacen
@@ -9,6 +9,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/franztoledo/logreg"
@@ -19,6 +20,14 @@ const (
 	ColeccionEjecucion  = "ejecucion"
 	ColeccionMetrica    = "metrica"
 	ColeccionPrediccion = "prediccion"
+	ColeccionUsuario    = "usuario"
+)
+
+// Roles de los usuarios de la API. El administrador puede todo lo que puede
+// el analista y además entrenar y ver la administración del clúster.
+const (
+	RolAnalista = "analista"
+	RolAdmin    = "admin"
 )
 
 // Estados posibles de una ejecución de entrenamiento.
@@ -107,6 +116,37 @@ type Prediccion struct {
 	LatenciaMs   float64   `bson:"latencia_ms" json:"latencia_ms"`
 	Origen       string    `bson:"origen" json:"origen"`
 	Fecha        time.Time `bson:"fecha" json:"fecha"`
+}
+
+// Usuario es una cuenta que puede iniciar sesión en la API. El correo es
+// único (índice único en MongoDB) y se guarda normalizado en minúsculas. La
+// contraseña solo se guarda como hash bcrypt y nunca se serializa a JSON.
+type Usuario struct {
+	ID             string    `bson:"_id" json:"id"`
+	Correo         string    `bson:"correo" json:"correo"`
+	Nombre         string    `bson:"nombre" json:"nombre"`
+	HashContrasena string    `bson:"hash_contrasena" json:"-"`
+	Rol            string    `bson:"rol" json:"rol"`
+	Creado         time.Time `bson:"creado" json:"creado"`
+}
+
+// RolValido indica si el rol es uno de los admitidos.
+func RolValido(rol string) bool { return rol == RolAnalista || rol == RolAdmin }
+
+// NormalizarCorreo quita espacios y pasa a minúsculas, para que el correo
+// sirva como clave única sin importar cómo lo escriba el usuario.
+func NormalizarCorreo(correo string) string { return strings.ToLower(strings.TrimSpace(correo)) }
+
+// UsuariosDePrueba son las cuentas del contrato (docs/contrato_api_tb2.md) que
+// crean cmd/seed y la opción de desarrollo de cmd/api. No llevan hash: quien
+// los siembra calcula uno por usuario con su propia sal.
+func UsuariosDePrueba() []Usuario {
+	return []Usuario{
+		{Correo: "ivan.almeida@correo.pe", Nombre: "Ivan Almeida", Rol: RolAdmin},
+		{Correo: "camila.ibarra@correo.pe", Nombre: "Camila Ibarra", Rol: RolAdmin},
+		{Correo: "franz.toledo@correo.pe", Nombre: "Franz Toledo", Rol: RolAdmin},
+		{Correo: "analista@correo.pe", Nombre: "Analista de Salud", Rol: RolAnalista},
+	}
 }
 
 // HashEntrada calcula el SHA-256 (en hexadecimal) del vector de entrada. Es la

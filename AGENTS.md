@@ -23,7 +23,9 @@ De la arquitectura "de destino" descrita en
 `docs/resumen_del_proyecto_y_preprocesamiento.md`, el **parameter server por TCP
 sí está implementado** en `internal/coordinador` y `cmd/coordinador` (PC4, ver
 `docs/protocolo_pc4.md`). La API REST/WebSocket está implementada en `internal/api` y `cmd/api`
-(ver `docs/api.md`). MongoDB está implementado como repositorio (`internal/almacen`, ver
+(ver `docs/api.md`), protegida con JWT, roles, CORS restringido y límite por IP
+(`internal/seguridad`, ver `docs/seguridad.md`; contrato con la SPA en
+`docs/contrato_api_tb2.md`). MongoDB está implementado como repositorio (`internal/almacen`, ver
 `docs/base_de_datos.md`). Docker Compose existe (`Dockerfile`, `docker-compose.yml`,
 `docs/docker_pc4.md`: Mongo, Redis y 2 nodos ML; la API se levanta con el perfil `api`). La caché Redis
 (#31) está implementada en `internal/cache` (ver `docs/redis.md`); la SPA base (`spa/`, issue #51) ya existe; sus pantallas se
@@ -64,12 +66,13 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `src/benchmark_workers.py`, `src/grafica_benchmark.py` | Evidencia de speedup de la fase MAP y su gráfica. |
 | `src/analisis_eda.py`, `src/exploracion/` | Tablas/figuras del EDA. |
 | `internal/cargador/` | Cargador concurrente de CSV en Go + tests. |
-| `internal/api/` | API HTTP: `/health`, `/predict`, `/train`, `/metrics`, `/docs`, `/ws` + tests (ver `docs/api.md`). |
-| `cmd/api/` | Ejecutable de la API (flags o variables de entorno `NODOS`, `MONGO_URI`, `MONGO_BASE`, `PUERTO_API`, `MODELO`). |
-| `cmd/latencia/`, `cmd/escalamiento/` | Evidencias PC4: latencia de `/predict` y escalamiento con 1, 2 y 4 nodos (ver `reports/pc4/README.md`). |
+| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). |
+| `internal/seguridad/` | JWT HS256 con la librería estándar, contraseñas bcrypt, limitador por IP con limpieza periódica e IP real tras proxy + tests (ver `docs/seguridad.md`). |
+| `cmd/api/` | Ejecutable de la API (flags o variables de entorno `NODOS`, `MONGO_URI`, `MONGO_BASE`, `PUERTO_API`, `MODELO`, `JWT_SECRETO`, `JWT_DURACION`, `ORIGENES_PERMITIDOS`, `LIMITE_PETICIONES`, `CONFIAR_PROXY`; `-usuarios-desarrollo` solo para desarrollo). |
+| `cmd/latencia/`, `cmd/escalamiento/` | Evidencias PC4: latencia de `/predict` (con `-token` o `-correo`/`-contrasena`) y escalamiento con 1, 2 y 4 nodos (ver `reports/pc4/README.md`). |
 | `internal/cache/` | Caché Redis (`api.Cache`/`CachePesos`): predicciones y pesos con TTL, cortacircuitos + tests con miniredis (ver `docs/redis.md`). |
-| `internal/almacen/` | Entidades y repositorio de datos (MongoDB y memoria) + tests. |
-| `cmd/seed/` | Inserta registros de prueba en MongoDB. |
+| `internal/almacen/` | Entidades y repositorio de datos (MongoDB y memoria), incluido `Usuario` (correo único) + tests. |
+| `cmd/seed/` | Inserta registros de prueba en MongoDB y hace upsert de los usuarios de prueba (`SEED_CONTRASENA`). |
 | `internal/coordinador/` | Parameter server del clúster ML + tests con 2 nodos TCP. |
 | `cmd/entrenar/` | Entrena, elige umbral, guarda modelo y reportes. |
 | `cmd/benchmark/` | Mide carga y entrenamiento con 1, 2, 4, 8 y todos los núcleos. |
