@@ -231,3 +231,77 @@ func TestHashEntrada(t *testing.T) {
 		t.Errorf("SHA-256 en hexadecimal debe tener 64 caracteres, tiene %d", len(a))
 	}
 }
+
+func TestUsuariosInsertarBuscarYCorreoUnico(t *testing.T) {
+	porCadaRepositorio(t, func(t *testing.T, repo Repositorio) {
+		ctx := context.Background()
+		usuario := &Usuario{Correo: "  Camila.Ibarra@Correo.PE ", Nombre: "Camila Ibarra", HashContrasena: "$2a$10$hash", Rol: RolAdmin}
+		if err := repo.InsertarUsuario(ctx, usuario); err != nil {
+			t.Fatalf("no se pudo insertar: %v", err)
+		}
+		if usuario.ID == "" || usuario.Creado.IsZero() || usuario.Correo != "camila.ibarra@correo.pe" {
+			t.Errorf("debían generarse ID y fecha, y normalizarse el correo: %+v", usuario)
+		}
+		leido, err := repo.UsuarioPorCorreo(ctx, "CAMILA.IBARRA@correo.pe")
+		if err != nil {
+			t.Fatalf("no se pudo leer: %v", err)
+		}
+		if leido.Nombre != "Camila Ibarra" || leido.Rol != RolAdmin || leido.HashContrasena != "$2a$10$hash" || leido.ID != usuario.ID {
+			t.Errorf("usuario leído incorrecto: %+v", leido)
+		}
+		repetido := &Usuario{Correo: "camila.ibarra@correo.pe", Nombre: "Otra", Rol: RolAnalista}
+		if err := repo.InsertarUsuario(ctx, repetido); !errors.Is(err, ErrDuplicado) {
+			t.Errorf("el correo repetido debía dar ErrDuplicado, llegó %v", err)
+		}
+		if _, err := repo.UsuarioPorCorreo(ctx, "nadie@correo.pe"); !errors.Is(err, ErrNoEncontrado) {
+			t.Errorf("se esperaba ErrNoEncontrado, llegó %v", err)
+		}
+	})
+}
+
+func TestGuardarUsuarioEsIdempotente(t *testing.T) {
+	porCadaRepositorio(t, func(t *testing.T, repo Repositorio) {
+		ctx := context.Background()
+		primero := &Usuario{Correo: "analista@correo.pe", Nombre: "Analista", HashContrasena: "h1", Rol: RolAnalista}
+		if err := repo.GuardarUsuario(ctx, primero); err != nil {
+			t.Fatalf("no se pudo crear: %v", err)
+		}
+		if primero.ID == "" || primero.Creado.IsZero() {
+			t.Fatalf("el upsert debía asignar ID y fecha: %+v", primero)
+		}
+		segundo := &Usuario{Correo: "ANALISTA@correo.pe", Nombre: "Analista de Salud", HashContrasena: "h2", Rol: RolAdmin}
+		if err := repo.GuardarUsuario(ctx, segundo); err != nil {
+			t.Fatalf("no se pudo actualizar: %v", err)
+		}
+		if segundo.ID != primero.ID || !segundo.Creado.Equal(primero.Creado) {
+			t.Errorf("el upsert debía conservar ID y fecha: %+v vs %+v", segundo, primero)
+		}
+		leido, err := repo.UsuarioPorCorreo(ctx, "analista@correo.pe")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if leido.Nombre != "Analista de Salud" || leido.HashContrasena != "h2" || leido.Rol != RolAdmin {
+			t.Errorf("el upsert no actualizó los datos: %+v", leido)
+		}
+	})
+}
+
+func TestUsuariosDePrueba(t *testing.T) {
+	usuarios := UsuariosDePrueba()
+	if len(usuarios) != 4 {
+		t.Fatalf("se esperaban 4 usuarios de prueba, hay %d", len(usuarios))
+	}
+	roles := map[string]string{}
+	for _, usuario := range usuarios {
+		if !RolValido(usuario.Rol) || usuario.Nombre == "" || usuario.HashContrasena != "" {
+			t.Errorf("usuario de prueba inválido: %+v", usuario)
+		}
+		roles[usuario.Correo] = usuario.Rol
+	}
+	if roles["analista@correo.pe"] != RolAnalista || roles["franz.toledo@correo.pe"] != RolAdmin {
+		t.Errorf("roles inesperados: %v", roles)
+	}
+	if RolValido("root") || RolValido("") {
+		t.Error("solo analista y admin son roles válidos")
+	}
+}

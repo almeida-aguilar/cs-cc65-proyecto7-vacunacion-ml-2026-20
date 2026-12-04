@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -20,12 +19,15 @@ import (
 
 func silencio(string, ...any) {}
 
+// secretoDePrueba firma los tokens de las pruebas (32 bytes o más).
+const secretoDePrueba = "secreto-de-prueba-de-la-api-con-32-bytes"
+
 // nuevoServidorDePrueba crea una API con repositorio en memoria y, si
 // conModelo es true, un modelo de 2 variables donde la primera sube la probabilidad.
 func nuevoServidorDePrueba(t *testing.T, conModelo bool, nodos []string) (*Servidor, *almacen.Memoria) {
 	t.Helper()
 	repo := almacen.NuevaMemoria()
-	servidor, err := NuevoServidor(Opciones{Repo: repo, Nodos: nodos, Log: silencio})
+	servidor, err := NuevoServidor(Opciones{Repo: repo, Nodos: nodos, Log: silencio, SecretoJWT: []byte(secretoDePrueba)})
 	if err != nil {
 		t.Fatalf("NuevoServidor: %v", err)
 	}
@@ -38,13 +40,60 @@ func nuevoServidorDePrueba(t *testing.T, conModelo bool, nodos []string) (*Servi
 	return servidor, repo
 }
 
-// peticion ejecuta una petición contra el Handler sin abrir puertos.
+// tokenDePrueba emite un token válido del rol indicado con el firmador del servidor.
+func tokenDePrueba(t *testing.T, servidor *Servidor, rol string) string {
+	t.Helper()
+	token, _, err := servidor.firmador.Emitir(rol+"@correo.pe", "Usuario "+rol, rol)
+	if err != nil {
+		t.Fatalf("no se pudo emitir el token de prueba: %v", err)
+	}
+	return token
+}
+
+// peticion ejecuta una petición contra el Handler sin abrir puertos, con un
+// token de administrador (acceso a todas las rutas).
 func peticion(t *testing.T, servidor *Servidor, metodo, ruta, cuerpo string) *httptest.ResponseRecorder {
 	t.Helper()
+	return peticionConToken(t, servidor, metodo, ruta, cuerpo, tokenDePrueba(t, servidor, almacen.RolAdmin))
+}
+
+// peticionConToken envía la petición con el token dado (vacío = sin Authorization).
+func peticionConToken(t *testing.T, servidor *Servidor, metodo, ruta, cuerpo, token string) *httptest.ResponseRecorder {
+	t.Helper()
 	solicitud := httptest.NewRequest(metodo, ruta, strings.NewReader(cuerpo))
+	if token != "" {
+		solicitud.Header.Set("Authorization", "Bearer "+token)
+	}
 	respuesta := httptest.NewRecorder()
 	servidor.Handler().ServeHTTP(respuesta, solicitud)
 	return respuesta
+}
+
+// enviarPost hace un POST real (servidor httptest) con el token dado.
+func enviarPost(t *testing.T, url, token, cuerpo string) *http.Response {
+	t.Helper()
+	solicitud, err := http.NewRequest(http.MethodPost, url, strings.NewReader(cuerpo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	solicitud.Header.Set("Content-Type", "application/json")
+	solicitud.Header.Set("Authorization", "Bearer "+token)
+	respuesta, err := http.DefaultClient.Do(solicitud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return respuesta
+}
+
+// abrirWebSocket conecta a /ws pasando el token en el query, como la SPA.
+func abrirWebSocket(t *testing.T, servidor *Servidor, web *httptest.Server) *websocket.Conn {
+	t.Helper()
+	enlace := "ws" + strings.TrimPrefix(web.URL, "http") + "/ws?token=" + tokenDePrueba(t, servidor, almacen.RolAnalista)
+	cliente, _, err := websocket.DefaultDialer.Dial(enlace, nil)
+	if err != nil {
+		t.Fatalf("no se pudo abrir el WebSocket: %v", err)
+	}
+	return cliente
 }
 
 func TestSaludSinModelo(t *testing.T) {
@@ -65,8 +114,8 @@ func TestSaludSinModelo(t *testing.T) {
 	if respuesta.Header().Get("X-Latencia-ms") == "" {
 		t.Error("falta la cabecera X-Latencia-ms")
 	}
-	if respuesta.Header().Get("Access-Control-Allow-Origin") != "*" {
-		t.Error("falta la cabecera CORS")
+	if respuesta.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Error("sin cabecera Origin no debe responderse CORS (ya no hay \"*\")")
 	}
 }
 
@@ -221,7 +270,7 @@ func TestDocumentacionYEspecificacion(t *testing.T) {
 	if especificacion.Code != http.StatusOK || !strings.HasPrefix(cuerpo, "openapi:") {
 		t.Fatalf("/openapi.yaml inválido (estado %d)", especificacion.Code)
 	}
-	for _, ruta := range []string{"/health:", "/predict:", "/train:", "/metrics:", "/ws:"} {
+	for _, ruta := range []string{"/health:", "/predict:", "/train:", "/metrics:", "/ws:", "/auth/login:", "/auth/yo:", "bearerAuth"} {
 		if !strings.Contains(cuerpo, ruta) {
 			t.Errorf("la especificación no documenta %s", ruta)
 		}
@@ -306,17 +355,10 @@ func TestEntrenamientoDistribuidoDeExtremoAExtremo(t *testing.T) {
 	web := httptest.NewServer(servidor.Handler())
 	defer web.Close()
 
-	enlace := "ws" + strings.TrimPrefix(web.URL, "http") + "/ws"
-	cliente, _, err := websocket.DefaultDialer.Dial(enlace, nil)
-	if err != nil {
-		t.Fatalf("no se pudo abrir el WebSocket: %v", err)
-	}
+	cliente := abrirWebSocket(t, servidor, web)
 	defer cliente.Close()
 
-	respuesta, err := http.Post(web.URL+"/train", "application/json", bytes.NewBufferString(`{"epocas":5,"lote":256}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	respuesta := enviarPost(t, web.URL+"/train", tokenDePrueba(t, servidor, almacen.RolAdmin), `{"epocas":5,"lote":256}`)
 	var iniciado respuestaEntrenamiento
 	_ = json.NewDecoder(respuesta.Body).Decode(&iniciado)
 	respuesta.Body.Close()
@@ -372,10 +414,7 @@ func TestWebSocketRecibePredicciones(t *testing.T) {
 	web := httptest.NewServer(servidor.Handler())
 	defer web.Close()
 
-	cliente, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(web.URL, "http")+"/ws", nil)
-	if err != nil {
-		t.Fatalf("no se pudo abrir el WebSocket: %v", err)
-	}
+	cliente := abrirWebSocket(t, servidor, web)
 	defer cliente.Close()
 	_ = cliente.SetReadDeadline(time.Now().Add(5 * time.Second))
 
@@ -383,10 +422,7 @@ func TestWebSocketRecibePredicciones(t *testing.T) {
 	if err := cliente.ReadJSON(&saludo); err != nil || saludo.Tipo != "conectado" {
 		t.Fatalf("se esperaba el evento conectado, llegó %+v (%v)", saludo, err)
 	}
-	respuesta, err := http.Post(web.URL+"/predict", "application/json", strings.NewReader(`{"entrada":[1,1]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	respuesta := enviarPost(t, web.URL+"/predict", tokenDePrueba(t, servidor, almacen.RolAnalista), `{"entrada":[1,1]}`)
 	respuesta.Body.Close()
 
 	var mensaje evento
@@ -488,19 +524,13 @@ func TestPredecirLoteAvisaPorWebSocket(t *testing.T) {
 	defer servidor.Cerrar()
 	web := httptest.NewServer(servidor.Handler())
 	defer web.Close()
-	cliente, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(web.URL, "http")+"/ws", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	cliente := abrirWebSocket(t, servidor, web)
 	defer cliente.Close()
 	_ = cliente.SetReadDeadline(time.Now().Add(5 * time.Second))
 	var saludo evento
 	_ = cliente.ReadJSON(&saludo)
 
-	respuesta, err := http.Post(web.URL+"/predict", "application/json", strings.NewReader(`{"filas":[[1,1],[2,2]]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
+	respuesta := enviarPost(t, web.URL+"/predict", tokenDePrueba(t, servidor, almacen.RolAnalista), `{"filas":[[1,1],[2,2]]}`)
 	respuesta.Body.Close()
 	var mensaje evento
 	if err := cliente.ReadJSON(&mensaje); err != nil || mensaje.Tipo != "prediccion_lote" {

@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+/* Tokens del archivo Figma de VacunaRisk (color/*). */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-bg: #f3f5f4;
+  --color-surface: #ffffff;
+  --color-border: #e2e8e6;
+  --color-ink: #10201d;
+  --color-muted: #5e6e6a;
+  --color-subtle: #8a9894;
+  --color-primary: #0b6e63;
+  --color-primary-soft: #e2f1ee;
+  --color-sidebar: #0c2a26;
+  --color-sidebar-ink: #d6e8e3;
+  --color-sidebar-muted: #86a8a0;
+  --color-sidebar-line: #1d3e39;
+  --color-ok: #22894f;
+  --color-ok-soft: #e3f4ea;
+  --color-risk: #c93f25;
+  --color-risk-soft: #fce8e3;
+  --color-rural: #b8642f;
+  --color-warn: #b98200;
+  --color-chart: #c9d4d0;
+
+  /* Derivados medidos en las capturas (no tienen variable propia en Figma). */
+  --color-acento: #12a08f;
+  --color-rural-soft: #fbeadf;
+  --color-warn-soft: #fdf3d6;
+  --color-urbana: #2f6fae;
+  --color-urbana-soft: #e3eef8;
+
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #raiz {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}

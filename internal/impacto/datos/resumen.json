@@ -1,0 +1,235 @@
+{
+ "personas": 30654524,
+ "desertores": 2020252,
+ "tasa": 0.0659,
+ "rural": {
+  "personas": 4756338,
+  "desertores": 413367,
+  "tasa": 0.0869
+ },
+ "urbana": {
+  "personas": 25898186,
+  "desertores": 1606885,
+  "tasa": 0.062
+ },
+ "riesgo_relativo": 1.4,
+ "diferencia_pp": 2.49,
+ "ic95_pp": [
+  2.46,
+  2.51
+ ],
+ "modelo_referencia": {
+  "auc": 0.878,
+  "sensibilidad": 0.814,
+  "umbral": 0.48,
+  "fuente": "reports/go/completo_metricas.json (mitad de prueba)"
+ },
+ "por_edad_zona": [
+  {
+   "grupo": "0-4",
+   "tasa_urbana": 0.573,
+   "tasa_rural": 0.505,
+   "razon": 0.88,
+   "personas_urbana": 404303,
+   "personas_rural": 130882
+  },
+  {
+   "grupo": "5-11",
+   "tasa_urbana": 0.17,
+   "tasa_rural": 0.179,
+   "razon": 1.05,
+   "personas_urbana": 3029133,
+   "personas_rural": 594314
+  },
+  {
+   "grupo": "12-17",
+   "tasa_urbana": 0.064,
+   "tasa_rural": 0.096,
+   "razon": 1.5,
+   "personas_urbana": 2804241,
+   "personas_rural": 615443
+  },
+  {
+   "grupo": "18-29",
+   "tasa_urbana": 0.046,
+   "tasa_rural": 0.067,
+   "razon": 1.45,
+   "personas_urbana": 5663338,
+   "personas_rural": 970606
+  },
+  {
+   "grupo": "30-39",
+   "tasa_urbana": 0.039,
+   "tasa_rural": 0.057,
+   "razon": 1.46,
+   "personas_urbana": 4333769,
+   "personas_rural": 733701
+  },
+  {
+   "grupo": "40-49",
+   "tasa_urbana": 0.03,
+   "tasa_rural": 0.05,
+   "razon": 1.69,
+   "personas_urbana": 3605442,
+   "personas_rural": 602995
+  },
+  {
+   "grupo": "50-59",
+   "tasa_urbana": 0.024,
+   "tasa_rural": 0.045,
+   "razon": 1.88,
+   "personas_urbana": 2710087,
+   "personas_rural": 463591
+  },
+  {
+   "grupo": "60-69",
+   "tasa_urbana": 0.021,
+   "tasa_rural": 0.039,
+   "razon": 1.86,
+   "personas_urbana": 1832666,
+   "personas_rural": 325691
+  },
+  {
+   "grupo": "70+",
+   "tasa_urbana": 0.026,
+   "tasa_rural": 0.036,
+   "razon": 1.4,
+   "personas_urbana": 1515207,
+   "personas_rural": 319115
+  }
+ ],
+ "por_fabricante": [
+  {
+   "fabricante": "PFIZER",
+   "personas": 11528498,
+   "tasa": 0.03
+  },
+  {
+   "fabricante": "SINOPHARM",
+   "personas": 8977154,
+   "tasa": 0.023
+  },
+  {
+   "fabricante": "ASTRAZENECA",
+   "personas": 1417354,
+   "tasa": 0.02
+  },
+  {
+   "fabricante": "MODERNA",
+   "personas": 632,
+   "tasa": 0.821
+  },
+  {
+   "fabricante": "DESCONOCIDO",
+   "personas": 8730886,
+   "tasa": 0.164
+  }
+ ],
+ "por_trimestre": [
+  {
+   "trimestre": "2020T3",
+   "personas": 189,
+   "tasa": 0.0
+  },
+  {
+   "trimestre": "2020T4",
+   "personas": 1362,
+   "tasa": 0.123
+  },
+  {
+   "trimestre": "2021T1",
+   "personas": 666487,
+   "tasa": 0.005
+  },
+  {
+   "trimestre": "2021T2",
+   "personas": 3873210,
+   "tasa": 0.009
+  },
+  {
+   "trimestre": "2021T3",
+   "personas": 11996024,
+   "tasa": 0.012
+  },
+  {
+   "trimestre": "2021T4",
+   "personas": 8289020,
+   "tasa": 0.054
+  },
+  {
+   "trimestre": "2022T1",
+   "personas": 4022372,
+   "tasa": 0.125
+  },
+  {
+   "trimestre": "2022T2",
+   "personas": 704744,
+   "tasa": 0.337
+  },
+  {
+   "trimestre": "2022T3",
+   "personas": 329860,
+   "tasa": 0.541
+  },
+  {
+   "trimestre": "2022T4",
+   "personas": 340168,
+   "tasa": 0.454
+  },
+  {
+   "trimestre": "2023T1",
+   "personas": 185328,
+   "tasa": 0.59
+  },
+  {
+   "trimestre": "2023T2",
+   "personas": 84658,
+   "tasa": 0.839
+  },
+  {
+   "trimestre": "2023T3",
+   "personas": 31683,
+   "tasa": 0.77
+  },
+  {
+   "trimestre": "2023T4",
+   "personas": 40979,
+   "tasa": 0.813
+  },
+  {
+   "trimestre": "2024T1",
+   "personas": 58896,
+   "tasa": 0.907
+  },
+  {
+   "trimestre": "2024T2",
+   "personas": 7291,
+   "tasa": 0.919
+  },
+  {
+   "trimestre": "2024T3",
+   "personas": 10179,
+   "tasa": 0.962
+  },
+  {
+   "trimestre": "2024T4",
+   "personas": 1371,
+   "tasa": 0.964
+  },
+  {
+   "trimestre": "2025T1",
+   "personas": 1050,
+   "tasa": 0.915
+  },
+  {
+   "trimestre": "2025T2",
+   "personas": 5066,
+   "tasa": 0.938
+  },
+  {
+   "trimestre": "2025T3",
+   "personas": 4587,
+   "tasa": 0.924
+  }
+ ]
+}

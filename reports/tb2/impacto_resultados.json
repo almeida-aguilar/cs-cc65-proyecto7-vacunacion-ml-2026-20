@@ -1,0 +1,984 @@
+{
+ "fuente": [
+  "internal/impacto/datos/resumen.json",
+  "internal/impacto/datos/territorios.json"
+ ],
+ "comprobaciones": {
+  "personas_suman": true,
+  "desertores_suman": true,
+  "rr_coincide_resumen": true,
+  "dif_pp_coincide_resumen": true,
+  "ic95_pp_coincide_resumen": true,
+  "fabricantes_suman": true
+ },
+ "general": {
+  "personas": 30654524,
+  "desertores": 2020252,
+  "tasa": 0.0659038776788705,
+  "rural": {
+   "personas": 4756338,
+   "desertores": 413367,
+   "tasa": 0.0869,
+   "tasa_exacta": 0.0869086679710315
+  },
+  "urbana": {
+   "personas": 25898186,
+   "desertores": 1606885,
+   "tasa": 0.062,
+   "tasa_exacta": 0.062046237524126205
+  },
+  "riesgo_relativo": 1.4007081080015162,
+  "rr_ic95": [
+   1.3961278417260785,
+   1.4053034007226182
+  ],
+  "diferencia_pp": 2.4862430446905295,
+  "diferencia_ic95_pp": [
+   2.4592756948192074,
+   2.5132103945618516
+  ],
+  "desertores_rurales_por_encima_de_tasa_urbana": 118254.12270697259
+ },
+ "por_edad_zona": [
+  {
+   "grupo": "0-4",
+   "tasa_urbana": 0.573,
+   "tasa_rural": 0.505,
+   "razon": 0.88,
+   "personas_urbana": 404303,
+   "personas_rural": 130882,
+   "personas_total": 535185
+  },
+  {
+   "grupo": "5-11",
+   "tasa_urbana": 0.17,
+   "tasa_rural": 0.179,
+   "razon": 1.05,
+   "personas_urbana": 3029133,
+   "personas_rural": 594314,
+   "personas_total": 3623447
+  },
+  {
+   "grupo": "12-17",
+   "tasa_urbana": 0.064,
+   "tasa_rural": 0.096,
+   "razon": 1.5,
+   "personas_urbana": 2804241,
+   "personas_rural": 615443,
+   "personas_total": 3419684
+  },
+  {
+   "grupo": "18-29",
+   "tasa_urbana": 0.046,
+   "tasa_rural": 0.067,
+   "razon": 1.45,
+   "personas_urbana": 5663338,
+   "personas_rural": 970606,
+   "personas_total": 6633944
+  },
+  {
+   "grupo": "30-39",
+   "tasa_urbana": 0.039,
+   "tasa_rural": 0.057,
+   "razon": 1.46,
+   "personas_urbana": 4333769,
+   "personas_rural": 733701,
+   "personas_total": 5067470
+  },
+  {
+   "grupo": "40-49",
+   "tasa_urbana": 0.03,
+   "tasa_rural": 0.05,
+   "razon": 1.69,
+   "personas_urbana": 3605442,
+   "personas_rural": 602995,
+   "personas_total": 4208437
+  },
+  {
+   "grupo": "50-59",
+   "tasa_urbana": 0.024,
+   "tasa_rural": 0.045,
+   "razon": 1.88,
+   "personas_urbana": 2710087,
+   "personas_rural": 463591,
+   "personas_total": 3173678
+  },
+  {
+   "grupo": "60-69",
+   "tasa_urbana": 0.021,
+   "tasa_rural": 0.039,
+   "razon": 1.86,
+   "personas_urbana": 1832666,
+   "personas_rural": 325691,
+   "personas_total": 2158357
+  },
+  {
+   "grupo": "70+",
+   "tasa_urbana": 0.026,
+   "tasa_rural": 0.036,
+   "razon": 1.4,
+   "personas_urbana": 1515207,
+   "personas_rural": 319115,
+   "personas_total": 1834322
+  }
+ ],
+ "mayor_razon_rural_urbana_12_mas": {
+  "grupo": "50-59",
+  "tasa_urbana": 0.024,
+  "tasa_rural": 0.045,
+  "razon": 1.88,
+  "personas_urbana": 2710087,
+  "personas_rural": 463591,
+  "personas_total": 3173678
+ },
+ "por_fabricante": [
+  {
+   "fabricante": "PFIZER",
+   "personas": 11528498,
+   "tasa": 0.03,
+   "desertores_aprox": 345854.94,
+   "participacion_personas": 0.37607819322198577
+  },
+  {
+   "fabricante": "SINOPHARM",
+   "personas": 8977154,
+   "tasa": 0.023,
+   "desertores_aprox": 206474.542,
+   "participacion_personas": 0.29284923817443714
+  },
+  {
+   "fabricante": "ASTRAZENECA",
+   "personas": 1417354,
+   "tasa": 0.02,
+   "desertores_aprox": 28347.08,
+   "participacion_personas": 0.04623637281074728
+  },
+  {
+   "fabricante": "MODERNA",
+   "personas": 632,
+   "tasa": 0.821,
+   "desertores_aprox": 518.872,
+   "participacion_personas": 2.0616859031965397e-05,
+   "ic95_wilson": [
+    0.7894150658544887,
+    0.8491088843657677
+   ]
+  },
+  {
+   "fabricante": "DESCONOCIDO",
+   "personas": 8730886,
+   "tasa": 0.164,
+   "desertores_aprox": 1431865.304,
+   "participacion_personas": 0.28481557893379783
+  }
+ ],
+ "modelo_referencia": {
+  "auc": 0.878,
+  "sensibilidad": 0.814,
+  "umbral": 0.48,
+  "fuente": "reports/go/completo_metricas.json (mitad de prueba)",
+  "precision_prueba": 0.23641940011436294
+ },
+ "por_trimestre": [
+  {
+   "trimestre": "2020T3",
+   "personas": 189,
+   "tasa": 0.0
+  },
+  {
+   "trimestre": "2020T4",
+   "personas": 1362,
+   "tasa": 0.123
+  },
+  {
+   "trimestre": "2021T1",
+   "personas": 666487,
+   "tasa": 0.005
+  },
+  {
+   "trimestre": "2021T2",
+   "personas": 3873210,
+   "tasa": 0.009
+  },
+  {
+   "trimestre": "2021T3",
+   "personas": 11996024,
+   "tasa": 0.012
+  },
+  {
+   "trimestre": "2021T4",
+   "personas": 8289020,
+   "tasa": 0.054
+  },
+  {
+   "trimestre": "2022T1",
+   "personas": 4022372,
+   "tasa": 0.125
+  },
+  {
+   "trimestre": "2022T2",
+   "personas": 704744,
+   "tasa": 0.337
+  },
+  {
+   "trimestre": "2022T3",
+   "personas": 329860,
+   "tasa": 0.541
+  },
+  {
+   "trimestre": "2022T4",
+   "personas": 340168,
+   "tasa": 0.454
+  },
+  {
+   "trimestre": "2023T1",
+   "personas": 185328,
+   "tasa": 0.59
+  },
+  {
+   "trimestre": "2023T2",
+   "personas": 84658,
+   "tasa": 0.839
+  },
+  {
+   "trimestre": "2023T3",
+   "personas": 31683,
+   "tasa": 0.77
+  },
+  {
+   "trimestre": "2023T4",
+   "personas": 40979,
+   "tasa": 0.813
+  },
+  {
+   "trimestre": "2024T1",
+   "personas": 58896,
+   "tasa": 0.907
+  },
+  {
+   "trimestre": "2024T2",
+   "personas": 7291,
+   "tasa": 0.919
+  },
+  {
+   "trimestre": "2024T3",
+   "personas": 10179,
+   "tasa": 0.962
+  },
+  {
+   "trimestre": "2024T4",
+   "personas": 1371,
+   "tasa": 0.964
+  },
+  {
+   "trimestre": "2025T1",
+   "personas": 1050,
+   "tasa": 0.915
+  },
+  {
+   "trimestre": "2025T2",
+   "personas": 5066,
+   "tasa": 0.938
+  },
+  {
+   "trimestre": "2025T3",
+   "personas": 4587,
+   "tasa": 0.924
+  }
+ ],
+ "provincias_rurales": {
+  "total": 110,
+  "desertores": 413367,
+  "personas": 4756338
+ },
+ "top_provincias_rurales": [
+  {
+   "departamento": "Junín",
+   "etiqueta": "Satipo",
+   "personas": 161210,
+   "desertores": 18360,
+   "tasa": 0.1139,
+   "pct_rural": 0.6622
+  },
+  {
+   "departamento": "Cusco",
+   "etiqueta": "La Convención",
+   "personas": 176583,
+   "desertores": 16032,
+   "tasa": 0.0908,
+   "pct_rural": 0.6125
+  },
+  {
+   "departamento": "La Libertad",
+   "etiqueta": "Sánchez Carrión",
+   "personas": 144763,
+   "desertores": 14220,
+   "tasa": 0.0982,
+   "pct_rural": 0.6655
+  },
+  {
+   "departamento": "Loreto",
+   "etiqueta": "Loreto",
+   "personas": 60178,
+   "desertores": 13164,
+   "tasa": 0.2188,
+   "pct_rural": 0.6257
+  },
+  {
+   "departamento": "Apurímac",
+   "etiqueta": "Andahuaylas",
+   "personas": 150170,
+   "desertores": 12879,
+   "tasa": 0.0858,
+   "pct_rural": 0.5142
+  },
+  {
+   "departamento": "Cajamarca",
+   "etiqueta": "Chota",
+   "personas": 136761,
+   "desertores": 9859,
+   "tasa": 0.0721,
+   "pct_rural": 0.7873
+  },
+  {
+   "departamento": "Piura",
+   "etiqueta": "Ayabaca",
+   "personas": 98049,
+   "desertores": 9511,
+   "tasa": 0.097,
+   "pct_rural": 0.8746
+  },
+  {
+   "departamento": "Cajamarca",
+   "etiqueta": "San Ignacio",
+   "personas": 125395,
+   "desertores": 9415,
+   "tasa": 0.0751,
+   "pct_rural": 0.8019
+  },
+  {
+   "departamento": "Loreto",
+   "etiqueta": "Mariscal Ramón Castilla",
+   "personas": 48584,
+   "desertores": 9178,
+   "tasa": 0.1889,
+   "pct_rural": 0.6407
+  },
+  {
+   "departamento": "Puno",
+   "etiqueta": "Azángaro",
+   "personas": 75663,
+   "desertores": 9055,
+   "tasa": 0.1197,
+   "pct_rural": 0.6959
+  }
+ ],
+ "top_distritos_tasa": [
+  {
+   "departamento": "Cusco",
+   "provincia": "Quispicanchi",
+   "etiqueta": "Ccarhuayo",
+   "personas": 619,
+   "desertores": 289,
+   "tasa": 0.4669
+  },
+  {
+   "departamento": "Loreto",
+   "provincia": "Alto Amazonas",
+   "etiqueta": "Balsapuerto",
+   "personas": 11590,
+   "desertores": 4715,
+   "tasa": 0.4068
+  },
+  {
+   "departamento": "Loreto",
+   "provincia": "Datem del Marañón",
+   "etiqueta": "Cahuapanas",
+   "personas": 1861,
+   "desertores": 750,
+   "tasa": 0.403
+  },
+  {
+   "departamento": "Loreto",
+   "provincia": "Putumayo",
+   "etiqueta": "Teniente Manuel Clavero",
+   "personas": 1833,
+   "desertores": 692,
+   "tasa": 0.3775
+  },
+  {
+   "departamento": "Puno",
+   "provincia": "San Román",
+   "etiqueta": "San Miguel",
+   "personas": 4422,
+   "desertores": 1650,
+   "tasa": 0.3731
+  },
+  {
+   "departamento": "Loreto",
+   "provincia": "Loreto",
+   "etiqueta": "Tigre",
+   "personas": 4944,
+   "desertores": 1835,
+   "tasa": 0.3712
+  },
+  {
+   "departamento": "Puno",
+   "provincia": "San Román",
+   "etiqueta": "Caracoto",
+   "personas": 919,
+   "desertores": 303,
+   "tasa": 0.3297
+  },
+  {
+   "departamento": "Arequipa",
+   "provincia": "Arequipa",
+   "etiqueta": "Yura",
+   "personas": 3316,
+   "desertores": 1091,
+   "tasa": 0.329
+  },
+  {
+   "departamento": "Cusco",
+   "provincia": "Cusco",
+   "etiqueta": "Saylla",
+   "personas": 932,
+   "desertores": 303,
+   "tasa": 0.3251
+  },
+  {
+   "departamento": "Ucayali",
+   "provincia": "Atalaya",
+   "etiqueta": "Yurua",
+   "personas": 1315,
+   "desertores": 417,
+   "tasa": 0.3171
+  }
+ ],
+ "min_personas_distrito": 500,
+ "por_departamento": [
+  {
+   "departamento": "Lima",
+   "personas": 10683265,
+   "desertores": 597706,
+   "tasa": 0.05594787735771789,
+   "provincia_rural_top": {
+    "etiqueta": "Huarochirí",
+    "personas": 98282,
+    "desertores": 7379,
+    "tasa": 0.0751,
+    "pct_rural": 0.5332
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Santa Rosa",
+    "provincia": "Lima",
+    "personas": 4643,
+    "desertores": 792,
+    "tasa": 0.1706
+   }
+  },
+  {
+   "departamento": "Loreto",
+   "personas": 901741,
+   "desertores": 116128,
+   "tasa": 0.12878198950696487,
+   "provincia_rural_top": {
+    "etiqueta": "Loreto",
+    "personas": 60178,
+    "desertores": 13164,
+    "tasa": 0.2188,
+    "pct_rural": 0.6257
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Balsapuerto",
+    "provincia": "Alto Amazonas",
+    "personas": 11590,
+    "desertores": 4715,
+    "tasa": 0.4068
+   }
+  },
+  {
+   "departamento": "Piura",
+   "personas": 1859934,
+   "desertores": 108979,
+   "tasa": 0.058592939319352194,
+   "provincia_rural_top": {
+    "etiqueta": "Ayabaca",
+    "personas": 98049,
+    "desertores": 9511,
+    "tasa": 0.097,
+    "pct_rural": 0.8746
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Pacaipampa",
+    "provincia": "Ayabaca",
+    "personas": 11860,
+    "desertores": 2101,
+    "tasa": 0.1772
+   }
+  },
+  {
+   "departamento": "La Libertad",
+   "personas": 1855785,
+   "desertores": 108507,
+   "tasa": 0.05846959642415474,
+   "provincia_rural_top": {
+    "etiqueta": "Sánchez Carrión",
+    "personas": 144763,
+    "desertores": 14220,
+    "tasa": 0.0982,
+    "pct_rural": 0.6655
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Huaranchal",
+    "provincia": "Otuzco",
+    "personas": 3448,
+    "desertores": 555,
+    "tasa": 0.161
+   }
+  },
+  {
+   "departamento": "Puno",
+   "personas": 1006723,
+   "desertores": 103340,
+   "tasa": 0.10264988482432606,
+   "provincia_rural_top": {
+    "etiqueta": "Azángaro",
+    "personas": 75663,
+    "desertores": 9055,
+    "tasa": 0.1197,
+    "pct_rural": 0.6959
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "San Miguel",
+    "provincia": "San Román",
+    "personas": 4422,
+    "desertores": 1650,
+    "tasa": 0.3731
+   }
+  },
+  {
+   "departamento": "Cusco",
+   "personas": 1215580,
+   "desertores": 95902,
+   "tasa": 0.07889402589710262,
+   "provincia_rural_top": {
+    "etiqueta": "La Convención",
+    "personas": 176583,
+    "desertores": 16032,
+    "tasa": 0.0908,
+    "pct_rural": 0.6125
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Ccarhuayo",
+    "provincia": "Quispicanchi",
+    "personas": 619,
+    "desertores": 289,
+    "tasa": 0.4669
+   }
+  },
+  {
+   "departamento": "Cajamarca",
+   "personas": 1312985,
+   "desertores": 92190,
+   "tasa": 0.0702140542351969,
+   "provincia_rural_top": {
+    "etiqueta": "Chota",
+    "personas": 136761,
+    "desertores": 9859,
+    "tasa": 0.0721,
+    "pct_rural": 0.7873
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Chumuch",
+    "provincia": "Celendín",
+    "personas": 2006,
+    "desertores": 374,
+    "tasa": 0.1864
+   }
+  },
+  {
+   "departamento": "Arequipa",
+   "personas": 1361721,
+   "desertores": 82943,
+   "tasa": 0.06091042144462779,
+   "provincia_rural_top": {
+    "etiqueta": "Condesuyos",
+    "personas": 16278,
+    "desertores": 1357,
+    "tasa": 0.0834,
+    "pct_rural": 0.8244
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Yura",
+    "provincia": "Arequipa",
+    "personas": 3316,
+    "desertores": 1091,
+    "tasa": 0.329
+   }
+  },
+  {
+   "departamento": "Lambayeque",
+   "personas": 1219345,
+   "desertores": 75879,
+   "tasa": 0.062229311638625655,
+   "provincia_rural_top": null,
+   "distrito_top_tasa": {
+    "etiqueta": "Santa Rosa",
+    "provincia": "Chiclayo",
+    "personas": 1342,
+    "desertores": 407,
+    "tasa": 0.3033
+   }
+  },
+  {
+   "departamento": "Junín",
+   "personas": 1243841,
+   "desertores": 75357,
+   "tasa": 0.06058411002692466,
+   "provincia_rural_top": {
+    "etiqueta": "Satipo",
+    "personas": 161210,
+    "desertores": 18360,
+    "tasa": 0.1139,
+    "pct_rural": 0.6622
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Río Tambo",
+    "provincia": "Satipo",
+    "personas": 17592,
+    "desertores": 3284,
+    "tasa": 0.1867
+   }
+  },
+  {
+   "departamento": "San Martín",
+   "personas": 777114,
+   "desertores": 62328,
+   "tasa": 0.0802044487681344,
+   "provincia_rural_top": {
+    "etiqueta": "Picota",
+    "personas": 39783,
+    "desertores": 3255,
+    "tasa": 0.0818,
+    "pct_rural": 0.5041
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Elias Soplin Vargas",
+    "provincia": "Rioja",
+    "personas": 8722,
+    "desertores": 1655,
+    "tasa": 0.1898
+   }
+  },
+  {
+   "departamento": "Huánuco",
+   "personas": 711536,
+   "desertores": 61719,
+   "tasa": 0.08674051629151582,
+   "provincia_rural_top": {
+    "etiqueta": "Pachitea",
+    "personas": 38771,
+    "desertores": 6187,
+    "tasa": 0.1596,
+    "pct_rural": 0.7253
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Molino",
+    "provincia": "Pachitea",
+    "personas": 9401,
+    "desertores": 1925,
+    "tasa": 0.2048
+   }
+  },
+  {
+   "departamento": "Ucayali",
+   "personas": 523183,
+   "desertores": 60540,
+   "tasa": 0.11571476901963558,
+   "provincia_rural_top": {
+    "etiqueta": "Atalaya",
+    "personas": 42071,
+    "desertores": 8281,
+    "tasa": 0.1968,
+    "pct_rural": 0.5882
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Yurua",
+    "provincia": "Atalaya",
+    "personas": 1315,
+    "desertores": 417,
+    "tasa": 0.3171
+   }
+  },
+  {
+   "departamento": "Áncash",
+   "personas": 1152087,
+   "desertores": 52873,
+   "tasa": 0.04589323549350006,
+   "provincia_rural_top": {
+    "etiqueta": "Yungay",
+    "personas": 49563,
+    "desertores": 3413,
+    "tasa": 0.0689,
+    "pct_rural": 0.7603
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Quillo",
+    "provincia": "Yungay",
+    "personas": 9557,
+    "desertores": 1546,
+    "tasa": 0.1618
+   }
+  },
+  {
+   "departamento": "Ayacucho",
+   "personas": 577470,
+   "desertores": 52081,
+   "tasa": 0.09018823488666078,
+   "provincia_rural_top": {
+    "etiqueta": "La Mar",
+    "personas": 69255,
+    "desertores": 6353,
+    "tasa": 0.0917,
+    "pct_rural": 0.5162
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Acocro",
+    "provincia": "Huamanga",
+    "personas": 3633,
+    "desertores": 724,
+    "tasa": 0.1993
+   }
+  },
+  {
+   "departamento": "Ica",
+   "personas": 943933,
+   "desertores": 49869,
+   "tasa": 0.05283108017200373,
+   "provincia_rural_top": null,
+   "distrito_top_tasa": {
+    "etiqueta": "Paracas",
+    "provincia": "Pisco",
+    "personas": 8300,
+    "desertores": 646,
+    "tasa": 0.0778
+   }
+  },
+  {
+   "departamento": "Callao",
+   "personas": 1062062,
+   "desertores": 47248,
+   "tasa": 0.04448704501243807,
+   "provincia_rural_top": null,
+   "distrito_top_tasa": {
+    "etiqueta": "La Punta",
+    "provincia": "Callao",
+    "personas": 1244,
+    "desertores": 109,
+    "tasa": 0.0876
+   }
+  },
+  {
+   "departamento": "Apurímac",
+   "personas": 430357,
+   "desertores": 30820,
+   "tasa": 0.07161496153193744,
+   "provincia_rural_top": {
+    "etiqueta": "Andahuaylas",
+    "personas": 150170,
+    "desertores": 12879,
+    "tasa": 0.0858,
+    "pct_rural": 0.5142
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Los Chankas",
+    "provincia": "Chincheros",
+    "personas": 1201,
+    "desertores": 174,
+    "tasa": 0.1449
+   }
+  },
+  {
+   "departamento": "Huancavelica",
+   "personas": 324177,
+   "desertores": 28463,
+   "tasa": 0.0878008001801485,
+   "provincia_rural_top": {
+    "etiqueta": "Tayacaja",
+    "personas": 81624,
+    "desertores": 7259,
+    "tasa": 0.0889,
+    "pct_rural": 0.7615
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Pichos",
+    "provincia": "Tayacaja",
+    "personas": 1916,
+    "desertores": 530,
+    "tasa": 0.2766
+   }
+  },
+  {
+   "departamento": "Amazonas",
+   "personas": 348939,
+   "desertores": 28449,
+   "tasa": 0.08153000954321529,
+   "provincia_rural_top": {
+    "etiqueta": "Condorcanqui",
+    "personas": 27711,
+    "desertores": 6383,
+    "tasa": 0.2303,
+    "pct_rural": 0.904
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Río Santiago",
+    "provincia": "Condorcanqui",
+    "personas": 5110,
+    "desertores": 1353,
+    "tasa": 0.2648
+   }
+  },
+  {
+   "departamento": "Madre de Dios",
+   "personas": 162586,
+   "desertores": 23746,
+   "tasa": 0.1460519355910103,
+   "provincia_rural_top": null,
+   "distrito_top_tasa": {
+    "etiqueta": "Laberinto",
+    "provincia": "Tambopata",
+    "personas": 4004,
+    "desertores": 1065,
+    "tasa": 0.266
+   }
+  },
+  {
+   "departamento": "Tumbes",
+   "personas": 245757,
+   "desertores": 22946,
+   "tasa": 0.09336865277489553,
+   "provincia_rural_top": null,
+   "distrito_top_tasa": {
+    "etiqueta": "Aguas Verdes",
+    "provincia": "Zarumilla",
+    "personas": 17479,
+    "desertores": 3059,
+    "tasa": 0.175
+   }
+  },
+  {
+   "departamento": "Tacna",
+   "personas": 318647,
+   "desertores": 16692,
+   "tasa": 0.05238398604097952,
+   "provincia_rural_top": {
+    "etiqueta": "Jorge Basadre",
+    "personas": 15702,
+    "desertores": 364,
+    "tasa": 0.0232,
+    "pct_rural": 0.5256
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Inclan",
+    "provincia": "Tacna",
+    "personas": 804,
+    "desertores": 174,
+    "tasa": 0.2164
+   }
+  },
+  {
+   "departamento": "Pasco",
+   "personas": 250472,
+   "desertores": 13951,
+   "tasa": 0.05569884058896803,
+   "provincia_rural_top": {
+    "etiqueta": "Oxapampa",
+    "personas": 101086,
+    "desertores": 7340,
+    "tasa": 0.0726,
+    "pct_rural": 0.5057
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Constitucion",
+    "provincia": "Oxapampa",
+    "personas": 15987,
+    "desertores": 1800,
+    "tasa": 0.1126
+   }
+  },
+  {
+   "departamento": "Moquegua",
+   "personas": 165284,
+   "desertores": 11596,
+   "tasa": 0.0701580310253866,
+   "provincia_rural_top": {
+    "etiqueta": "General Sánchez Cerro",
+    "personas": 13032,
+    "desertores": 560,
+    "tasa": 0.043,
+    "pct_rural": 0.8435
+   },
+   "distrito_top_tasa": {
+    "etiqueta": "Samegua",
+    "provincia": "Mariscal Nieto",
+    "personas": 6811,
+    "desertores": 907,
+    "tasa": 0.1332
+   }
+  }
+ ],
+ "sin_censo": {
+  "departamento": "Madre de Dios",
+  "personas": 162586,
+  "desertores": 23746,
+  "tasa": 0.1460519355910103,
+  "veces_promedio_nacional": 2.2161356923894044,
+  "provincias": [
+   {
+    "etiqueta": "Manu",
+    "personas": 21714,
+    "desertores": 3222,
+    "tasa": 0.1484
+   },
+   {
+    "etiqueta": "Tahuamanu",
+    "personas": 11942,
+    "desertores": 1219,
+    "tasa": 0.1021
+   },
+   {
+    "etiqueta": "Tambopata",
+    "personas": 128930,
+    "desertores": 19305,
+    "tasa": 0.1497
+   }
+  ]
+ },
+ "escenarios": {
+  "aviso": "Supuestos ilustrativos, no resultados medidos: fracción fija de desertores que una campaña lograría vacunar.",
+  "formula": "recuperados = fracción × Σ desertores (provincias priorizadas)",
+  "provincias_priorizadas": 10,
+  "desertores_provincias_priorizadas": 121673,
+  "filas": [
+   {
+    "supuesto_recuperacion": 0.1,
+    "recuperados_top_provincias": 12167.300000000001,
+    "recuperados_todas_rurales": 41336.700000000004,
+    "tasa_rural_resultante": 0.08435054447350042
+   },
+   {
+    "supuesto_recuperacion": 0.2,
+    "recuperados_top_provincias": 24334.600000000002,
+    "recuperados_todas_rurales": 82673.40000000001,
+    "tasa_rural_resultante": 0.08179242097596934
+   },
+   {
+    "supuesto_recuperacion": 0.3,
+    "recuperados_top_provincias": 36501.9,
+    "recuperados_todas_rurales": 124010.09999999999,
+    "tasa_rural_resultante": 0.07923429747843824
+   }
+  ]
+ }
+}

@@ -1,5 +1,9 @@
 # Docker Compose del clúster ML (PC4)
 
+> El despliegue completo del TB2 (SPA, API, nodos, MongoDB, Redis y seed, con
+> healthchecks, puertos restringidos y prueba de extremo a extremo) está en
+> [docker_tb2.md](docker_tb2.md). Esta guía cubre solo el clúster del PC4.
+
 Una sola imagen (`vacunas-ml:local`, definida en el `Dockerfile` de la raíz)
 contiene todos los programas de `./cmd` compilados en `/app/bin`; cada servicio
 solo cambia el `command`. Las variables salen de `.env` (copia `.env.example`).
@@ -15,7 +19,7 @@ flowchart LR
         nodo1[nodo1:9001]
         nodo2[nodo2:9001]
         coord[coordinador<br/>perfil entrenamiento]
-        api[api:8080<br/>perfil api, reservada]
+        api[api:8080<br/>perfil api]
     end
     seed -->|inserta datos| mongo
     coord -->|TCP JSON| nodo1
@@ -24,26 +28,26 @@ flowchart LR
     api --> redis
     api -->|TCP JSON| nodo1
     api -->|TCP JSON| nodo2
-    host((host)) -.->|27018| mongo
-    host -.->|6379| redis
-    host -.->|8080| api
+    host((host)) -.->|127.0.0.1:27018| mongo
+    host -.->|127.0.0.1:6379| redis
+    host -.->|127.0.0.1:8080| api
 ```
 
 | Servicio | Imagen | Puerto host → contenedor | Volumen | Healthcheck |
 |---|---|---|---|---|
-| `mongo` | `mongo:7` | `${MONGO_PUERTO_HOST:-27018}` → 27017 | `mongo-datos` | `mongosh --quiet --eval "db.adminCommand('ping')"` |
+| `mongo` | `mongo:7` | `127.0.0.1:${MONGO_PUERTO_HOST:-27018}` → 27017 | `mongo-datos` | `mongosh --quiet --eval "db.adminCommand('ping')"` |
 | `seed` | `vacunas-ml:local` | — | `./reports/go` (solo lectura) | — (termina con código 0) |
-| `redis` | `redis:7-alpine` | `${REDIS_PUERTO_HOST:-6379}` → 6379 | `redis-datos` (AOF) | `redis-cli ping` |
-| `nodo1` | `vacunas-ml:local` | — (interno 9001) | `./data/prueba` → `/datos` (ro) | `nc -z localhost 9001` |
-| `nodo2` | `vacunas-ml:local` | — (interno 9001) | `./data/prueba` → `/datos` (ro) | `nc -z localhost 9001` |
+| `redis` | `redis:7-alpine` | `127.0.0.1:${REDIS_PUERTO_HOST:-6379}` → 6379 | `redis-datos` (AOF) | `redis-cli ping` |
+| `nodo1` | `vacunas-ml:local` | — (internos 9001 y 9101) | `./data/prueba` → `/datos` (ro) | `nc -z 127.0.0.1 9001` y `GET :9101/estado` |
+| `nodo2` | `vacunas-ml:local` | — (internos 9001 y 9101) | `./data/prueba` → `/datos` (ro) | `nc -z 127.0.0.1 9001` y `GET :9101/estado` |
 | `coordinador` | `vacunas-ml:local` | — | `./reports/pc4` | — (perfil `entrenamiento`) |
-| `api` | `vacunas-ml:local` | `${PUERTO_API:-8080}` → 8080 | — | — (perfil `api`, reservada) |
-| `spa` | — | — | — | Solo comentada; corresponde al entregable 3 (TB2) |
+| `api` | `vacunas-ml:local` | `127.0.0.1:${PUERTO_API:-8080}` → 8080 | `modelo-api` | `GET /health` (perfil `api`) |
+| `spa` | `vacunas-spa:local` | `${PUERTO_SPA:-3000}` → 80 | — | `GET /` (perfil `spa`, ver [docker_tb2.md](docker_tb2.md)) |
 
 ## Levantar
 
 ```bash
-cp .env.example .env            # una sola vez
+cp .env.example .env            # una sola vez; genera JWT_SECRETO (docs/docker_tb2.md)
 mise run data:prueba            # genera data/prueba/nodo1.csv y nodo2.csv (rama feature/evidencias-32)
 mise run docker:up              # = docker compose up -d --build
 mise run docker:ps
@@ -75,17 +79,15 @@ PC3. Se cambia en `.env`.
 
 El servicio no se levanta con `up`: solo con `run --rm`.
 
-## Activar la API (reservada)
-
-`cmd/api` aún no existe (issues #29/#31). Cuando se fusione, el `Dockerfile`
-la compilará sola y se activa con:
+## Activar la API y la SPA
 
 ```bash
-docker compose --profile api up -d
+docker compose --profile api --profile spa up -d --build --wait
 ```
 
-Los nombres de variables del servicio `api` son provisionales y deben
-ajustarse al fusionar.
+Variables, puertos y verificación en [docker_tb2.md](docker_tb2.md). Compose
+exige `JWT_SECRETO` en `.env` también para los comandos del clúster (se
+valida al leer el archivo completo).
 
 ## Conflicto con `mise run db:up`
 
@@ -102,4 +104,4 @@ docker compose logs nodo1 nodo2 coordinador > reports/pc4/docker_logs.txt
 ```
 
 Se versionan solo los `.txt` y `docker_servidor.json`; nunca `data/`, `.env`
-ni `modelo_*.json`. Para limpiar: `mise run docker:down` (conserva volúmenes).
+ni `modelo_*.json`. Para limpiar: `mise run docker:down` (conserva volúmenes) o `mise run tb2:limpiar` (borra volúmenes).

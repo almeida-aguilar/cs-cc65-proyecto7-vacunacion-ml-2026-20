@@ -16,3 +16,5 @@ bin/
 *.test
 __pycache__/
 *.pyc
+# Evidencias embebidas en la API con go:embed: deben entrar al build
+!internal/api/datos/*.csv

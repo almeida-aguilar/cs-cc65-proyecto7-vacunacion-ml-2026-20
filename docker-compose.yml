@@ -1,7 +1,20 @@
-# Clúster ML de vacunación (PC4). Los valores salen de .env (copia .env.example).
-# Levantar:   docker compose up -d
-# Entrenar:   docker compose --profile entrenamiento run --rm coordinador
-# API:        docker compose --profile api up -d
+# VacunaRisk: clúster ML (PC4) y despliegue completo del TB2.
+# Guía: docs/docker_tb2.md (TB2, todo el sistema) y docs/docker_pc4.md (clúster).
+# Los valores salen de .env (copia .env.example y genera JWT_SECRETO).
+#
+# Todo el sistema (UI en http://localhost:3000):
+#   docker compose --profile api --profile spa up -d --build
+# Solo el clúster del PC4 (mongo, seed, redis y 2 nodos):
+#   docker compose up -d
+# Entrenar con el coordinador por línea de comandos:
+#   docker compose --profile entrenamiento run --rm coordinador
+# Prueba de extremo a extremo:   python src/prueba_e2e_tb2.py   (mise run tb2:e2e)
+# Bajar y borrar volúmenes:      docker compose --profile api --profile spa down -v
+#
+# Puertos: la SPA (nginx) es el único punto de entrada público. La API, MongoDB y
+# Redis solo se publican en 127.0.0.1 y los nodos no se publican: la API confía en
+# X-Forwarded-For (CONFIAR_PROXY=true), así que quien llegara directo a ella desde
+# otra máquina podría falsificar su IP y saltarse el límite de peticiones.
 
 name: vacunas-ml
 
@@ -9,14 +22,23 @@ x-imagen-ml: &imagen-ml
   build: .
   image: vacunas-ml:local
 
+# Healthcheck de los nodos: puerto TCP del protocolo logreg y telemetría HTTP.
+x-salud-nodo: &salud-nodo
+  test: ["CMD-SHELL", "nc -z 127.0.0.1 9001 && wget -q -O /dev/null http://127.0.0.1:9101/estado"]
+  interval: 5s
+  timeout: 3s
+  retries: 12
+  start_period: 15s
+
 services:
   mongo:
     image: mongo:7
     # Sin container_name: "mise run db:up" usa el nombre vacunas-mongo.
+    restart: unless-stopped
     volumes:
       - mongo-datos:/data/db
     ports:
-      - "${MONGO_PUERTO_HOST:-27018}:27017"
+      - "127.0.0.1:${MONGO_PUERTO_HOST:-27018}:27017"
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
@@ -25,9 +47,13 @@ services:
       start_period: 10s
     networks: [cluster-ml]
 
+  # Se ejecuta una vez: datos de ejemplo y upsert de los usuarios de prueba.
   seed:
     <<: *imagen-ml
     command: ["/app/bin/seed", "-mongo", "${MONGO_URI:-mongodb://mongo:27017}", "-base", "${MONGO_BASE:-vacunas_prueba}"]
+    environment:
+      # Contraseña de los usuarios de prueba (upsert por correo, idempotente).
+      SEED_CONTRASENA: ${SEED_CONTRASENA:-}
     restart: "no"
     depends_on:
       mongo:
@@ -39,10 +65,11 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
     volumes:
       - redis-datos:/data
     ports:
-      - "${REDIS_PUERTO_HOST:-6379}:6379"
+      - "127.0.0.1:${REDIS_PUERTO_HOST:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -50,30 +77,27 @@ services:
       retries: 10
     networks: [cluster-ml]
 
+  # Nodos ML: 9001 (TCP, coordinador) y 9101 (GET /estado) solo dentro de la red.
   nodo1:
     <<: *imagen-ml
     command: ["/app/bin/nodo", "-servidor", ":9001", "-nodo", "nodo-1", "-csv", "/datos/nodo1.csv"]
+    restart: unless-stopped
+    environment:
+      PUERTO_ESTADO: "9101"
     volumes:
       - ./data/prueba:/datos:ro
-    healthcheck:
-      test: ["CMD", "nc", "-z", "localhost", "9001"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 15s
+    healthcheck: *salud-nodo
     networks: [cluster-ml]
 
   nodo2:
     <<: *imagen-ml
     command: ["/app/bin/nodo", "-servidor", ":9001", "-nodo", "nodo-2", "-csv", "/datos/nodo2.csv"]
+    restart: unless-stopped
+    environment:
+      PUERTO_ESTADO: "9101"
     volumes:
       - ./data/prueba:/datos:ro
-    healthcheck:
-      test: ["CMD", "nc", "-z", "localhost", "9001"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 15s
+    healthcheck: *salud-nodo
     networks: [cluster-ml]
 
   coordinador:
@@ -105,40 +129,83 @@ services:
       - ./reports/pc4:/app/reports/pc4
     networks: [cluster-ml]
 
+<<<<<<< HEAD
+  # API REST/WebSocket (cmd/api). Solo en 127.0.0.1: el público entra por la SPA.
+=======
   # API del PC4 (#29): usa MongoDB y Redis y expone el puerto configurado en .env.
+>>>>>>> main
   api:
     <<: *imagen-ml
     profiles: ["api"]
     command: ["/app/bin/api"]
+    restart: unless-stopped
     ports:
-      - "${PUERTO_API:-8080}:8080"
+      - "127.0.0.1:${PUERTO_API:-8080}:8080"
     environment:
       PUERTO_API: "8080"
+      # El modelo entrenado con POST /train se guarda en un volumen y sobrevive
+      # a la recreación del contenedor.
+      MODELO: /app/modelos/modelo.json
       MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017}
       MONGO_BASE: ${MONGO_BASE:-vacunas_prueba}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       REDIS_TTL: ${REDIS_TTL:-300s}
       NODOS: ${NODOS:-nodo1:9001,nodo2:9001}
+      # Vacío = host de NODOS con PUERTO_ESTADO (9101).
+      NODOS_ESTADO: ${NODOS_ESTADO:-}
+      PUERTO_ESTADO: "9101"
+      EPOCAS: ${EPOCAS:-10}
+      LOTE: ${LOTE:-1024}
+      PESO_POSITIVO: ${PESO_POSITIVO:-12.43}
+      # Seguridad (docs/seguridad.md). Obligatorio: sin él Compose no arranca y
+      # la API rechaza el marcador de .env.example.
+      JWT_SECRETO: ${JWT_SECRETO:?Falta JWT_SECRETO; copia .env.example a .env y genera uno con "openssl rand -base64 48" (ver docs/docker_tb2.md)}
+      JWT_DURACION: ${JWT_DURACION:-8h}
+      # ORIGEN_SPA (si está definido) añade el origen público de la SPA.
+      ORIGENES_PERMITIDOS: ${ORIGENES_PERMITIDOS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173}${ORIGEN_SPA:+,${ORIGEN_SPA}}
+      LIMITE_PETICIONES: ${LIMITE_PETICIONES:-600}
+      # La SPA llega a través de nginx, que pone la IP real en X-Real-IP y
+      # X-Forwarded-For. Por eso la API no se publica fuera de 127.0.0.1.
+      CONFIAR_PROXY: "true"
+    volumes:
+      - modelo-api:/app/modelos
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
     depends_on:
       mongo:
         condition: service_healthy
       redis:
         condition: service_healthy
+      seed:
+        condition: service_completed_successfully
       nodo1:
         condition: service_healthy
       nodo2:
         condition: service_healthy
     networks: [cluster-ml]
 
-  # spa: reservada para el entregable 3 (TB2); no se implementa en PC4.
-  # spa:
-  #   build: ./spa
-  #   profiles: ["spa"]
-  #   ports:
-  #     - "3000:80"
-  #   depends_on:
-  #     - api
-  #   networks: [cluster-ml]
+  # SPA VacunaRisk (TB2): nginx sirve el build y redirige /api y /ws a la API.
+  spa:
+    build: ./spa
+    image: vacunas-spa:local
+    profiles: ["spa"]
+    restart: unless-stopped
+    ports:
+      - "${PUERTO_SPA:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [cluster-ml]
 
 networks:
   cluster-ml:
@@ -147,3 +214,4 @@ networks:
 volumes:
   mongo-datos:
   redis-datos:
+  modelo-api:

@@ -1,7 +1,8 @@
 // Programa seed: inserta en MongoDB registros de prueba (una ejecución con sus
 // métricas por época y varias predicciones) para mostrar el diseño de
-// entidades del PC4 con mongosh. Usa por defecto la base "vacunas_prueba" para
-// no mezclarse con datos reales.
+// entidades del PC4 con mongosh, y crea o actualiza (upsert por correo, de
+// forma idempotente) los usuarios de prueba del contrato de la API. Usa por
+// defecto la base "vacunas_prueba" para no mezclarse con datos reales.
 package main
 
 import (
@@ -16,13 +17,19 @@ import (
 	"time"
 
 	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/almacen"
+	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/seguridad"
 	"github.com/franztoledo/logreg"
 )
+
+// contrasenaPorDefecto se usa si no se define SEED_CONTRASENA (solo pruebas).
+const contrasenaPorDefecto = "vacunarisk2026"
 
 // opciones agrupa los flags de la línea de comandos.
 type opciones struct {
 	uri, base, historial string
 	predicciones         int
+	contrasena           string
+	soloUsuarios         bool
 }
 
 func leerOpciones() opciones {
@@ -31,6 +38,8 @@ func leerOpciones() opciones {
 	flag.StringVar(&o.base, "base", "vacunas_prueba", "nombre de la base de datos")
 	flag.StringVar(&o.historial, "historial", "reports/go/completo_historial.csv", "historial real de entrenamiento (si no existe, se simula)")
 	flag.IntVar(&o.predicciones, "predicciones", 20, "cantidad de predicciones de prueba")
+	flag.StringVar(&o.contrasena, "contrasena", os.Getenv("SEED_CONTRASENA"), "contraseña de los usuarios de prueba (env SEED_CONTRASENA; vacío = la de prueba por defecto)")
+	flag.BoolVar(&o.soloUsuarios, "solo-usuarios", false, "crea o actualiza solo los usuarios, sin ejecución ni predicciones de ejemplo")
 	flag.Parse()
 	return o
 }
@@ -76,6 +85,14 @@ func main() {
 		os.Exit(1)
 	}
 	defer repositorio.Cerrar(ctx)
+
+	if err := sembrarUsuarios(ctx, repositorio, opciones.contrasena); err != nil {
+		fmt.Println("Error:", err)
+		os.Exit(1)
+	}
+	if opciones.soloUsuarios {
+		return
+	}
 
 	historial := historialEjemplo(opciones.historial)
 	inicio := time.Now().UTC().Add(-time.Minute)
@@ -143,4 +160,26 @@ func main() {
 
 	fmt.Printf("Base %q: ejecución %s, %d métricas y %d predicciones insertadas\n",
 		opciones.base, ejecucion.ID, len(historial), opciones.predicciones)
+}
+
+// sembrarUsuarios crea o actualiza los usuarios del contrato con un upsert por
+// correo: correr el seed varias veces no duplica usuarios y deja la contraseña
+// de SEED_CONTRASENA. Cada usuario tiene su propio hash (sal distinta).
+func sembrarUsuarios(ctx context.Context, repositorio almacen.Repositorio, contrasena string) error {
+	if contrasena == "" {
+		contrasena = contrasenaPorDefecto
+		fmt.Printf("Aviso: falta SEED_CONTRASENA; los usuarios de prueba usan la contraseña por defecto %q\n", contrasena)
+	}
+	for _, usuario := range almacen.UsuariosDePrueba() {
+		hash, err := seguridad.HashContrasena(contrasena)
+		if err != nil {
+			return fmt.Errorf("no se pudo preparar el usuario %s: %w", usuario.Correo, err)
+		}
+		usuario.HashContrasena = hash
+		if err := repositorio.GuardarUsuario(ctx, &usuario); err != nil {
+			return fmt.Errorf("no se pudo guardar el usuario %s: %w", usuario.Correo, err)
+		}
+		fmt.Printf("Usuario %s (%s) listo\n", usuario.Correo, usuario.Rol)
+	}
+	return nil
 }

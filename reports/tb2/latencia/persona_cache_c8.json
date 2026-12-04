@@ -1,0 +1,20 @@
+{
+  "url": "http://localhost:3000/api/predict/persona",
+  "metodo": "POST",
+  "peticiones": 200,
+  "exitosas": 200,
+  "mediana_ms": 1.7795,
+  "p95_ms": 6.38,
+  "p99_ms": 8.82,
+  "minimo_ms": 0.517,
+  "maximo_ms": 9.61,
+  "errores": 0,
+  "umbral_ms": 100,
+  "cumple_100ms": true,
+  "origenes": {
+    "cache": 200
+  },
+  "concurrencia": 8,
+  "variar": "fecha_primera_dosis",
+  "resolucion_reloj_ms": 0.519
+}

@@ -24,10 +24,12 @@ RUN set -eu; mkdir -p /app/bin; \
 
 # --- Etapa 2: imagen final mínima -------------------------------------------
 FROM alpine:3.20
-# netcat-openbsd: lo usan los healthchecks (nc -z localhost 9001).
+# netcat-openbsd: lo usan los healthchecks de los nodos (nc -z 127.0.0.1 9001);
+# el wget de busybox (ya incluido en alpine) consulta /health y /estado.
+# /app/modelos: volumen del modelo de la API, creado aquí para que sea del usuario ml.
 RUN apk add --no-cache netcat-openbsd \
     && adduser -D -u 10001 ml \
-    && mkdir -p /app/reports/pc4 /app/reports/go \
+    && mkdir -p /app/reports/pc4 /app/reports/go /app/modelos \
     && chown -R ml:ml /app
 WORKDIR /app
 COPY --from=compilador /app/bin /app/bin

@@ -1,0 +1,121 @@
+{
+  "fecha": "2026-12-04T14:43:27+00:00",
+  "base": "http://localhost:3000/api",
+  "plataforma": "Windows-10-10.0.26300-SP0",
+  "epocas": 3,
+  "segundos_totales": 17.832,
+  "pasos": 18,
+  "pasan": 18,
+  "fallan": 0,
+  "resultado": "PASA",
+  "detalle": [
+    {
+      "paso": "1. GET /health responde",
+      "estado": "PASA",
+      "segundos": 0.012,
+      "detalle": "nodos configurados 2, modelo cargado True"
+    },
+    {
+      "paso": "2. Login como admin",
+      "estado": "PASA",
+      "segundos": 0.075,
+      "detalle": "franz.toledo@correo.pe (admin)"
+    },
+    {
+      "paso": "3. Login como analista",
+      "estado": "PASA",
+      "segundos": 0.062,
+      "detalle": "analista@correo.pe (analista)"
+    },
+    {
+      "paso": "4. Analista recibe 403 en /metrics y /train",
+      "estado": "PASA",
+      "segundos": 0.008,
+      "detalle": "analista: 403 en /metrics y /train; sin token: 401"
+    },
+    {
+      "paso": "5. POST /train y fin en /ejecuciones",
+      "estado": "PASA",
+      "segundos": 2.011,
+      "detalle": "ejecución 6b12d17dbf77b5bd6c81da68: 2 nodos, 20000 filas, 0.02 s"
+    },
+    {
+      "paso": "6. Métricas por época de la ejecución",
+      "estado": "PASA",
+      "segundos": 0.003,
+      "detalle": "3 épocas, pérdida final 0.5080"
+    },
+    {
+      "paso": "7. POST /predict/persona (cálculo)",
+      "estado": "PASA",
+      "segundos": 0.003,
+      "detalle": "probabilidad 0.6633, clase 1, origen calculo"
+    },
+    {
+      "paso": "8. POST /predict/persona (caché)",
+      "estado": "PASA",
+      "segundos": 0.003,
+      "detalle": "probabilidad 0.6633, clase 1, origen cache"
+    },
+    {
+      "paso": "9. /metrics con 2 nodos healthy",
+      "estado": "PASA",
+      "segundos": 0.003,
+      "detalle": "nodos: {'nodo-1': 'healthy', 'nodo-2': 'healthy'}"
+    },
+    {
+      "paso": "10. Parar nodo2: pasa a caido y la predicción sigue",
+      "estado": "PASA",
+      "segundos": 6.877,
+      "detalle": "nodos: {'nodo-1': 'healthy', 'nodo-2': 'caido'}; /predict/persona sigue respondiendo (probabilidad 0.6633, clase 1, origen cache)"
+    },
+    {
+      "paso": "11. Levantar nodo2: vuelve a healthy",
+      "estado": "PASA",
+      "segundos": 4.608,
+      "detalle": "nodos: {'nodo-1': 'healthy', 'nodo-2': 'healthy'}"
+    },
+    {
+      "paso": "12. 401 sin token, con firma alterada y con alg none",
+      "estado": "PASA",
+      "segundos": 0.019,
+      "detalle": "401 sin token (4 rutas), con firma alterada y con alg none (rol admin inyectado)"
+    },
+    {
+      "paso": "13. 403 por rol en rutas de administración",
+      "estado": "PASA",
+      "segundos": 0.071,
+      "detalle": "analista: 403 en /ejecuciones, /admin/logs y /admin/escalamiento, 200 en /predicciones; admin: 200; login de analista como admin: 403"
+    },
+    {
+      "paso": "14. CORS: origen no permitido sin cabeceras",
+      "estado": "PASA",
+      "segundos": 0.02,
+      "detalle": "preflight desde http://sitio-ajeno.example: 403 sin Access-Control-Allow-Origin; desde http://localhost:3000: 204 con Access-Control-Allow-Origin; GET simple ajeno sin ACAO"
+    },
+    {
+      "paso": "15. /ws exige token y origen permitido",
+      "estado": "PASA",
+      "segundos": 0.01,
+      "detalle": "/ws sin token: 401; token alterado: 401; origen ajeno: 403; token válido desde la SPA: 101"
+    },
+    {
+      "paso": "16. 409 al lanzar un segundo entrenamiento",
+      "estado": "PASA",
+      "segundos": 2.037,
+      "detalle": "segundo POST /train: 409 (ya hay un entrenamiento en curso); la ejecución 6b12d18bbf77b5bd6c81da6d terminó en terminada"
+    },
+    {
+      "paso": "17. 429 del login tras 10 intentos por minuto",
+      "estado": "PASA",
+      "segundos": 0.399,
+      "detalle": "intentos: [401, 401, 401, 401, 401, 401, 401, 429] → 429 con Retry-After 44 s (límite 10/min por IP, incluye logins previos)"
+    },
+    {
+      "paso": "18. 429 del límite general por IP",
+      "estado": "PASA",
+      "segundos": 1.61,
+      "detalle": "429 en la petición 342 de esta ráfaga (límite 600/min por IP; la ventana ya contaba peticiones previas), Retry-After 35 s"
+    }
+  ]
+}

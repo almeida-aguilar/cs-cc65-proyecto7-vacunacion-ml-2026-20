@@ -1,8 +1,10 @@
 // Package api expone el modelo y el clúster ML como una API HTTP en Go:
-// /health, /predict, /train, /metrics, /docs (Swagger) y /ws (WebSocket).
-// Es el coordinador del clúster: entrena enviando tareas a los nodos por TCP
-// (internal/coordinador), guarda resultados en MongoDB (internal/almacen) y
-// deja un punto de enganche (Cache) para Redis.
+// /health, /predict, /train, /metrics, /docs (Swagger), /ws (WebSocket) y
+// /auth/login, /auth/yo. Es el coordinador del clúster: entrena enviando tareas
+// a los nodos por TCP (internal/coordinador), guarda resultados en MongoDB
+// (internal/almacen) y deja un punto de enganche (Cache) para Redis. Las rutas
+// se protegen con JWT y roles, CORS restringido y límite por IP
+// (internal/seguridad, ver docs/seguridad.md).
 package api
 
 import (
@@ -15,12 +17,15 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/almacen"
+	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/seguridad"
 	"github.com/franztoledo/logreg"
+	"github.com/gorilla/websocket"
 )
 
 // limiteCuerpo evita que una petición consuma memoria sin control.
@@ -73,6 +78,30 @@ type Opciones struct {
 	Entrenamiento DefectosEntrenamiento
 	// Log recibe los mensajes de diagnóstico; nil usa log.Printf.
 	Log func(formato string, valores ...any)
+
+	// SecretoJWT firma los tokens (HS256, al menos 32 bytes). Vacío genera uno
+	// aleatorio: los tokens dejan de valer al reiniciar la API.
+	SecretoJWT []byte
+	// DuracionToken es la vigencia de los tokens; 0 = 8 h.
+	DuracionToken time.Duration
+	// OrigenesPermitidos son los orígenes CORS admitidos; nil = OrigenesPorDefecto.
+	OrigenesPermitidos []string
+	// LimitePeticiones es el máximo de peticiones por IP y minuto; 0 = 600,
+	// negativo = sin límite.
+	LimitePeticiones int
+	// LimiteLogin es el máximo de POST /auth/login por IP y minuto; 0 = 10,
+	// negativo = sin límite.
+	LimiteLogin int
+	// ConfiarProxy toma la IP de X-Real-IP / X-Forwarded-For (solo detrás de nginx).
+	ConfiarProxy bool
+
+	// NodosEstado son las direcciones HTTP (host:puerto) de GET /estado de cada
+	// nodo, en el orden de Nodos; vacío = host de Nodos con PuertoEstado.
+	NodosEstado []string
+	// PuertoEstado es el puerto de GET /estado de los nodos; 0 = 9101.
+	PuertoEstado int
+	// IntervaloSondeo es cada cuánto se consulta el estado de los nodos; 0 = 5 s.
+	IntervaloSondeo time.Duration
 }
 
 // Servidor agrupa el estado compartido de la API. El modelo se protege con un
@@ -94,6 +123,14 @@ type Servidor struct {
 	entrenando  atomic.Bool
 	latencias   ventanaLatencias
 	hub         *hub
+	logs        *registroLogs
+	cluster     *monitorNodos
+
+	firmador      *seguridad.Firmador
+	limiteGeneral *seguridad.Limitador
+	limiteLogin   *seguridad.Limitador
+	origenesCORS  map[string]struct{}
+	actualizador  websocket.Upgrader
 
 	ctx      context.Context
 	cancelar context.CancelFunc
@@ -113,16 +150,50 @@ func NuevoServidor(opciones Opciones) (*Servidor, error) {
 	if registro == nil {
 		registro = log.Printf
 	}
+	eventos := nuevoHub()
+	logs := nuevoRegistroLogs(capacidadLogs, registro, eventos)
+	registro = logs.registrarAPI
+	monitor, err := nuevoMonitorNodos(opciones)
+	if err != nil {
+		return nil, err
+	}
+	secreto := opciones.SecretoJWT
+	if len(secreto) == 0 {
+		var err error
+		if secreto, err = seguridad.SecretoAleatorio(); err != nil {
+			return nil, err
+		}
+		registro("Aviso: sin secreto JWT se generó uno aleatorio; los tokens no sobrevivirán a un reinicio")
+	}
+	firmador, err := seguridad.NuevoFirmador(secreto, opciones.DuracionToken)
+	if err != nil {
+		return nil, err
+	}
+	origenesPermitidos := opciones.OrigenesPermitidos
+	if origenesPermitidos == nil {
+		origenesPermitidos = OrigenesPorDefecto
+	}
+	origenesCORS := make(map[string]struct{}, len(origenesPermitidos))
+	for _, origen := range origenesPermitidos {
+		if origen = strings.TrimRight(strings.TrimSpace(origen), "/"); origen != "" {
+			origenesCORS[origen] = struct{}{}
+		}
+	}
+
 	ctx, cancelar := context.WithCancel(context.Background())
 	servidor := &Servidor{
-		opciones: opciones,
-		repo:     repo,
-		log:      registro,
-		cola:     make(chan almacen.Prediccion, tamanoColaPersistencia),
-		hub:      nuevoHub(),
-		ctx:      ctx,
-		cancelar: cancelar,
-		inicio:   time.Now(),
+		opciones:     opciones,
+		repo:         repo,
+		log:          registro,
+		cola:         make(chan almacen.Prediccion, tamanoColaPersistencia),
+		hub:          eventos,
+		logs:         logs,
+		cluster:      monitor,
+		firmador:     firmador,
+		origenesCORS: origenesCORS,
+		ctx:          ctx,
+		cancelar:     cancelar,
+		inicio:       time.Now(),
 	}
 
 	if opciones.RutaModelo != "" {
@@ -139,10 +210,40 @@ func NuevoServidor(opciones Opciones) (*Servidor, error) {
 		}
 	}
 
+	servidor.limiteGeneral = seguridad.NuevoLimitador(valorLimite(opciones.LimitePeticiones, LimitePeticionesPorDefecto), time.Minute)
+	servidor.limiteLogin = seguridad.NuevoLimitador(valorLimite(opciones.LimiteLogin, LimiteLoginPorDefecto), time.Minute)
+	servidor.actualizador = websocket.Upgrader{
+		ReadBufferSize:  1024,
+		WriteBufferSize: 4096,
+		CheckOrigin:     servidor.origenWebSocketPermitido,
+	}
+
 	servidor.restaurarModeloDesdeCache()
-	servidor.trabajos.Add(1)
+	servidor.trabajos.Add(3)
 	go servidor.persistirPredicciones()
+	// Las IP inactivas se borran cada minuto hasta que se cierre el servidor.
+	go func() {
+		defer servidor.trabajos.Done()
+		servidor.limiteGeneral.MantenerLimpio(ctx, time.Minute)
+	}()
+	go func() {
+		defer servidor.trabajos.Done()
+		servidor.limiteLogin.MantenerLimpio(ctx, time.Minute)
+	}()
+	servidor.iniciarSondeo()
 	return servidor, nil
+}
+
+// valorLimite traduce la opción: 0 usa el valor por defecto y un negativo
+// desactiva el límite.
+func valorLimite(configurado, porDefecto int) int {
+	switch {
+	case configurado == 0:
+		return porDefecto
+	case configurado < 0:
+		return 0
+	}
+	return configurado
 }
 
 // restaurarModeloDesdeCache recupera los pesos guardados en la caché cuando no
@@ -212,32 +313,32 @@ func (s *Servidor) persistirPredicciones() {
 	}
 }
 
-// Handler devuelve el enrutador HTTP con CORS habilitado (la SPA del
-// entregable 3 vivirá en otro origen).
+// Handler devuelve el enrutador HTTP envuelto en los middlewares de seguridad
+// (CORS, límite por IP y JWT con roles; ver reglasAcceso).
 func (s *Servidor) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.salud)
+	mux.HandleFunc("POST /auth/login", s.login)
+	mux.HandleFunc("GET /auth/yo", s.yo)
 	mux.HandleFunc("POST /predict", s.predecir)
 	mux.HandleFunc("POST /train", s.entrenar)
 	mux.HandleFunc("GET /metrics", s.metricas)
 	mux.HandleFunc("GET /ws", s.websocket)
 	mux.HandleFunc("GET /docs", s.documentacion)
 	mux.HandleFunc("GET /openapi.yaml", s.especificacion)
-	return conCORS(mux)
-}
-
-// conCORS añade las cabeceras CORS y atiende las peticiones OPTIONS.
-func conCORS(siguiente http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		siguiente.ServeHTTP(w, r)
-	})
+	// TB2 #49
+	mux.HandleFunc("GET /catalogos", s.catalogos)
+	mux.HandleFunc("POST /predict/persona", s.predecirPersona)
+	// TB2 #50: impacto, historial, ejecuciones y clúster.
+	mux.HandleFunc("GET /impacto/resumen", s.impactoResumen)
+	mux.HandleFunc("GET /impacto/territorios", s.impactoTerritorios)
+	mux.HandleFunc("GET /ejecuciones", s.listarEjecuciones)
+	mux.HandleFunc("GET /ejecuciones/{id}", s.obtenerEjecucion)
+	mux.HandleFunc("GET /ejecuciones/{id}/metricas", s.metricasDeEjecucion)
+	mux.HandleFunc("GET /predicciones", s.listarPredicciones)
+	mux.HandleFunc("GET /admin/logs", s.adminLogs)
+	mux.HandleFunc("GET /admin/escalamiento", s.adminEscalamiento)
+	return s.conSeguridad(mux)
 }
 
 // errorAPI es el cuerpo JSON de todas las respuestas de error.
@@ -539,6 +640,8 @@ type respuestaMetricas struct {
 	UltimaEjecucion *almacen.Ejecucion `json:"ultima_ejecucion"`
 	Metricas        []almacen.Metrica  `json:"metricas"`
 	Evaluacion      *logreg.Metricas   `json:"evaluacion,omitempty"`
+	// EvaluacionReferencia es reports/go/completo_metricas.json (TB2 #50).
+	EvaluacionReferencia json.RawMessage `json:"evaluacion_referencia"`
 }
 
 type infoModelo struct {
@@ -552,6 +655,8 @@ type infoCluster struct {
 	NodosConfigurados int      `json:"nodos_configurados"`
 	Nodos             []string `json:"nodos"`
 	Entrenando        bool     `json:"entrenando"`
+	// NodosDetalle es el último estado sondeado de cada nodo (TB2 #50).
+	NodosDetalle []estadoNodo `json:"nodos_detalle"`
 }
 
 // origenesPredicciones cuenta de dónde salió cada predicción servida.
@@ -604,10 +709,14 @@ func (s *Servidor) metricas(w http.ResponseWriter, r *http.Request) {
 			NodosConfigurados: len(s.opciones.Nodos),
 			Nodos:             s.opciones.Nodos,
 			Entrenando:        s.entrenando.Load(),
+			NodosDetalle:      s.cluster.detalle(),
 		},
 		API:        s.instantanea(),
 		Metricas:   []almacen.Metrica{},
 		Evaluacion: evaluacion,
+	}
+	if referencia, err := leerEvaluacionReferencia(); err == nil {
+		respuesta.EvaluacionReferencia = referencia
 	}
 	if modelo != nil {
 		respuesta.Modelo = infoModelo{Cargado: true, Variables: modelo.NumVariables(), Umbral: modelo.Umbral, EjecucionID: ejecucionID}

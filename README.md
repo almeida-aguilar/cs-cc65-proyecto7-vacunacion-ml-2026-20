@@ -23,6 +23,12 @@ Tareas principales:
 | `mise run test:cargador` / `mise run test:benchmark` / `mise run test:entrenar` | Pruebas por área del codebase Go |
 | `mise run test:nodo` | Pruebas del worker ML: 2 nodos vs 1 worker tolerancia `1e-9` |
 | `mise run docker:up` / `docker:entrenar` / `docker:down` | Clúster completo con Docker Compose (Mongo, Redis, 2 nodos ML); ver [docs/docker_pc4.md](docs/docker_pc4.md) |
+| `mise run tb2:up` / `tb2:ps` / `tb2:logs` / `tb2:limpiar` | Sistema completo del TB2 (SPA en `:3000`, API, 2 nodos, Mongo, Redis y seed) con healthchecks; ver [docs/docker_tb2.md](docs/docker_tb2.md) |
+| `mise run tb2:e2e` | Prueba de extremo a extremo (login, roles, `/train`, `/predict/persona` con caché, caída de `nodo2`, 401/403, CORS, `/ws`, 409 y 429); guarda `reports/tb2/e2e_resultado.json` |
+| `mise run tb2:latencia` | Latencia de `/predict` y `/predict/persona` a través de nginx: cálculo, caché Redis y caché vaciada (~11 min); guarda `reports/tb2/latencia_*` |
+| `mise run tb2:race` | `go vet`, `gofmt -l` y `go test -race -count=1 ./...` en `golang:1.22` (Linux, vía Docker); guarda `reports/tb2/race_test.txt` y `vet_gofmt.txt` |
+| `mise run tb2:impacto` | Cifras de impacto social (`reports/tb2/impacto_resultados.json`) y verificación de [docs/respuesta_impacto_social.md](docs/respuesta_impacto_social.md) |
+| `mise run tb2:capturas` | Recorre la SPA con Playwright (Chrome) y guarda `docs/capturas/tb2/*.png` |
 | `mise run db:up` / `mise run db:down` | Levanta/elimina MongoDB 7 en Docker (puerto 27017, volumen `vacunas-mongo`) |
 | `mise run db:seed` | Inserta registros de prueba en la base `vacunas_prueba` (ver `docs/base_de_datos.md`) |
 | `mise run test:almacen` / `mise run test:almacen:mongo` | Pruebas del repositorio de datos: en memoria / contra MongoDB real (requiere `db:up`) |
@@ -32,6 +38,7 @@ Tareas principales:
 | `mise run train` / `mise run bench` | Entrenamiento y benchmark; reenvían flags, p. ej. `mise run train -max-filas 10000` |
 | `mise run train:prueba` / `mise run bench:prueba` | Corridas cortas con prefijos seguros para no sobrescribir reportes reales |
 | `mise run reportes` | Regenera el benchmark de Go, su figura y el EDA (pesado) |
+| `mise run data:impacto` | Genera `internal/impacto/datos/*.json` (codificación, territorios, resumen) y verifica 1000 vectores; ver [docs/datos_impacto.md](docs/datos_impacto.md) |
 | `mise run data:prueba` | Crea `data/prueba/nodo1.csv`, `nodo2.csv` y `predicciones.json` (reales o sintéticos) |
 | `mise run pc4:escalamiento` | Entrena con 1, 2 y 4 nodos TCP locales y guarda `reports/pc4/escalamiento_cluster.csv` (flag `-workers-nodo` para limitar los núcleos de cada nodo) |
 | `mise run pc4:latencia` | Mide la latencia de `/predict` (API levantada) y guarda `reports/pc4/latencia_*` |
@@ -41,7 +48,35 @@ Tareas principales:
 
 Las tareas `data:prueba`, `pc4:escalamiento`, `pc4:latencia` y `pc4:race` generan las evidencias de `reports/pc4/`; la tabla de archivos, su estado y cómo se produce cada uno está en `reports/pc4/README.md`. Para corridas de prueba usa salidas con prefijo `prueba` (ignoradas por git).
 
+### Evidencias del TB2
+
+La evaluación experimental (issue #55) está en `reports/tb2/`: latencias por nginx, pruebas con detector de carrera, pruebas funcionales y de seguridad, y resultados de impacto social. El índice con cada archivo, el comando exacto que lo genera y su estado está en [reports/tb2/README.md](reports/tb2/README.md). La respuesta a la pregunta de impacto social está en [docs/respuesta_impacto_social.md](docs/respuesta_impacto_social.md).
+
 Las tareas de Python también reenvían argumentos: `mise run data:cargar --workers 6 --bloque-mb 32`. Si no usas mise, los comandos equivalentes están en cada sección.
+
+## SPA VacunaRisk (TB2)
+
+Frontend en `spa/` (React 18 + TypeScript + Vite + Tailwind CSS v4). Detalles en
+[`spa/README.md`](spa/README.md).
+
+```bash
+cd spa && npm ci
+npm run dev:simulado   # sin backend: respuestas de ejemplo del contrato (http://localhost:5173)
+npm run dev            # con la API en :8080 (proxy de /api y /ws)
+```
+
+### Despliegue completo con Docker Compose
+
+```bash
+cp .env.example .env   # y reemplaza JWT_SECRETO (openssl rand -base64 48); Compose falla si falta
+docker compose --profile api --profile spa up -d --build --wait   # http://localhost:3000
+python src/prueba_e2e_tb2.py                                       # prueba de extremo a extremo
+```
+
+Solo la SPA (nginx, puerto 3000) es pública; la API, MongoDB y Redis se publican
+en `127.0.0.1` y los nodos no se publican. Guía para Windows y Linux, variables,
+usuarios, entrenamiento, problemas frecuentes y evidencias (`reports/tb2/`) en
+[docs/docker_tb2.md](docs/docker_tb2.md).
 
 ## Parte A – Cargador concurrente y limpieza (Python)
 Ver `reports/informe_limpieza_y_analisis.md` (procedimiento, evidencias e insights) y la sección "Reproducir" del informe.

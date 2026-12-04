@@ -1,0 +1,8 @@
+NAME                 IMAGE               SERVICE   STATUS                      PORTS
+vacunas-ml-api-1     vacunas-ml:local    api       Up 12 minutes (healthy)     127.0.0.1:8080->8080/tcp
+vacunas-ml-mongo-1   mongo:7             mongo     Up 12 minutes (healthy)     127.0.0.1:27018->27017/tcp
+vacunas-ml-nodo1-1   vacunas-ml:local    nodo1     Up 12 minutes (healthy)     8080/tcp, 9001/tcp
+vacunas-ml-nodo2-1   vacunas-ml:local    nodo2     Up 25 seconds (healthy)     8080/tcp, 9001/tcp
+vacunas-ml-redis-1   redis:7-alpine      redis     Up 12 minutes (healthy)     127.0.0.1:6379->6379/tcp
+vacunas-ml-seed-1    vacunas-ml:local    seed      Exited (0) 12 minutes ago   
+vacunas-ml-spa-1     vacunas-spa:local   spa       Up 12 minutes (healthy)     0.0.0.0:3000->80/tcp, [::]:3000->80/tcp
