@@ -326,6 +326,9 @@ func (s *Servidor) Handler() http.Handler {
 	mux.HandleFunc("GET /ws", s.websocket)
 	mux.HandleFunc("GET /docs", s.documentacion)
 	mux.HandleFunc("GET /openapi.yaml", s.especificacion)
+	// TB2 #49
+	mux.HandleFunc("GET /catalogos", s.catalogos)
+	mux.HandleFunc("POST /predict/persona", s.predecirPersona)
 	// TB2 #50: impacto, historial, ejecuciones y clúster.
 	mux.HandleFunc("GET /impacto/resumen", s.impactoResumen)
 	mux.HandleFunc("GET /impacto/territorios", s.impactoTerritorios)

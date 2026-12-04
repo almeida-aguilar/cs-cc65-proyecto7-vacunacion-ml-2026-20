@@ -224,6 +224,72 @@ paths:
           content:
             application/yaml:
               schema: { type: string }
+  # TB2 #49: catálogos y predicción a partir de datos legibles (docs/contrato_api_tb2.md §3)
+  /catalogos:
+    get:
+      summary: Catálogos para el simulador (territorios en cascada, fabricantes, sexos y fechas)
+      description: |
+        Departamento → provincia → distrito. `nombre` es el valor normalizado que se envía a
+        `POST /predict/persona` (mayúsculas, sin tildes); `etiqueta` es el texto para mostrar.
+        En provincia, `zona_rural` y `pct_rural` son los del Censo 2017. Acceso: analista o admin.
+      tags: [Predicción]
+      responses:
+        "200":
+          description: Catálogo completo (25 departamentos, 196 provincias, 1885 distritos)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Catalogo" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/RolNoPermitido" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /predict/persona:
+    post:
+      summary: Predice la deserción a partir de datos legibles de una persona
+      description: |
+        La API arma el vector de 50 variables (orden de `data/modelo/columnas.json`) con las
+        tablas de `internal/impacto/datos/` y aplica el modelo vigente. Los nombres de territorio,
+        el sexo y el fabricante se aceptan sin distinguir mayúsculas ni tildes
+        (`"Datem del Marañón"` = `"DATEM DEL MARANON"`). Usa la misma caché Redis / respaldo
+        MongoDB que `POST /predict` y publica en `/ws` un evento `prediccion` con `datos.persona`.
+        `factores`: las 5 variables con mayor |peso × valor estandarizado|, con signo
+        (positivo = sube el riesgo). Acceso: analista o admin.
+      tags: [Predicción]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PeticionPersona" }
+      responses:
+        "200":
+          description: Predicción calculada o servida desde la caché
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrediccionPersona" }
+        "400":
+          description: |
+            JSON inválido o dato no válido: falta un campo, territorio inexistente (o provincia
+            de otro departamento), edad fuera de 0–110, fecha mal formada o fuera de
+            [fecha_inicio_campana, fecha_corte], sexo o fabricante inválidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              examples:
+                territorio:
+                  value: { error: "la provincia \"DATEM DEL MARANON\" no pertenece al departamento \"CAJAMARCA\" (está en LORETO)" }
+                edad:
+                  value: { error: "la edad debe estar entre 0 y 110 años, llegó 120" }
+                fecha:
+                  value: { error: "fecha_primera_dosis debe estar entre 2021-02-09 y 2025-11-30, llegó 2026-01-01" }
+                fabricante:
+                  value: { error: "fabricante inválido \"SPUTNIK\": usa PFIZER, SINOPHARM, ASTRAZENECA, MODERNA, DESCONOCIDO, OTRO" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/RolNoPermitido" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+        "503":
+          description: No hay un modelo cargado, o el vigente no usa las 50 variables de `columnas.json`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   # --- TB2 #50: impacto, historial, ejecuciones y clúster --------------------
   /impacto/resumen:
     get:
@@ -406,6 +472,12 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
           example: { error: "demasiadas peticiones: intenta de nuevo en 42 s" }
+    # TB2 #49
+    RolNoPermitido:
+      description: El rol del token no es analista ni admin
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     # --- TB2 #50 ---
     PeticionInvalida:
       description: Parámetro de consulta inválido
@@ -535,6 +607,93 @@ components:
         evaluacion_referencia:
           type: object
           description: "TB2 #50: contenido de reports/go/completo_metricas.json (AUC 0.878 en la mitad de prueba)"
+    # TB2 #49: catálogos y predicción legible
+    Catalogo:
+      type: object
+      properties:
+        departamentos:
+          type: array
+          items:
+            type: object
+            properties:
+              nombre: { type: string, example: LORETO }
+              etiqueta: { type: string, example: Loreto }
+              provincias:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    nombre: { type: string, example: DATEM DEL MARANON }
+                    etiqueta: { type: string, example: Datem del Marañón }
+                    zona_rural: { type: boolean, example: true }
+                    pct_rural: { type: number, example: 0.71 }
+                    distritos:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          nombre: { type: string, example: CAHUAPANAS }
+                          etiqueta: { type: string, example: Cahuapanas }
+        fabricantes:
+          type: array
+          items: { type: string }
+          example: [PFIZER, SINOPHARM, ASTRAZENECA, MODERNA, DESCONOCIDO, OTRO]
+        sexos:
+          type: array
+          items: { type: string }
+          example: [FEMENINO, MASCULINO]
+        fecha_inicio_campana: { type: string, format: date, example: "2021-02-09" }
+        fecha_corte: { type: string, format: date, example: "2025-11-30" }
+    PeticionPersona:
+      type: object
+      required: [edad, sexo, departamento, provincia, distrito, fabricante, fecha_primera_dosis]
+      properties:
+        edad: { type: number, minimum: 0, maximum: 110, example: 34 }
+        sexo: { type: string, enum: [FEMENINO, MASCULINO] }
+        departamento: { type: string, example: LORETO }
+        provincia: { type: string, example: DATEM DEL MARANON }
+        distrito: { type: string, example: CAHUAPANAS }
+        fabricante: { type: string, enum: [PFIZER, SINOPHARM, ASTRAZENECA, MODERNA, DESCONOCIDO, OTRO], example: SINOPHARM }
+        fecha_primera_dosis: { type: string, format: date, example: "2021-09-14", description: "Entre fecha_inicio_campana y fecha_corte" }
+    ContextoTerritorio:
+      type: object
+      properties:
+        tasa: { type: number, example: 0.403 }
+        personas: { type: integer, example: 1861 }
+        ranking_nacional: { type: integer, example: 3, description: "Solo en distrito: puesto por tasa (1 = la más alta)" }
+    PrediccionPersona:
+      allOf:
+        - $ref: "#/components/schemas/Prediccion"
+        - type: object
+          properties:
+            persona:
+              type: object
+              properties:
+                edad: { type: number, example: 34 }
+                sexo: { type: string, example: FEMENINO }
+                departamento: { type: string, example: LORETO }
+                provincia: { type: string, example: DATEM DEL MARANON }
+                distrito: { type: string, example: CAHUAPANAS }
+                zona_rural: { type: boolean, example: true }
+                fabricante: { type: string, example: SINOPHARM }
+                fecha_primera_dosis: { type: string, format: date, example: "2021-09-14" }
+                grupo_etario: { type: string, example: 30-39 }
+            factores:
+              type: array
+              maxItems: 5
+              items:
+                type: object
+                properties:
+                  variable: { type: string, example: te_distrito }
+                  etiqueta: { type: string, example: Tasa histórica del distrito }
+                  aporte: { type: number, example: 0.81, description: "peso × valor estandarizado; positivo sube el riesgo" }
+            contexto:
+              type: object
+              properties:
+                distrito: { $ref: "#/components/schemas/ContextoTerritorio" }
+                provincia: { $ref: "#/components/schemas/ContextoTerritorio" }
+                departamento: { $ref: "#/components/schemas/ContextoTerritorio" }
+                nacional: { $ref: "#/components/schemas/ContextoTerritorio" }
     # --- TB2 #50: impacto, historial, ejecuciones y clúster ------------------
     ResumenImpacto:
       type: object

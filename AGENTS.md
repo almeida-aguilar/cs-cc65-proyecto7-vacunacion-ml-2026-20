@@ -63,9 +63,11 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `src/construir_dataset.py` | Tres pasadas sobre las particiones: estadísticas, imputación/derivadas/muestreo estratificado y ensamblado final. |
 | `src/exportar_para_modelo.py` | Genera `data/modelo/{train,valid}_{raw,scaled}.csv` y `columnas.json`. |
 | `src/exportar_impacto.py`, `src/verificar_codificacion.py` | Generan y verifican `internal/impacto/datos/` (`codificacion.json`, `territorios.json`, `resumen.json`): agregados versionados para `/catalogos`, `/predict/persona` e `/impacto/*` (ver `docs/datos_impacto.md`). |
+| `internal/impacto/codificacion.go` | Tablas embebidas de `internal/impacto/datos/`: vector de 50 variables de una persona legible (mismas reglas que `construir_vector`), catálogo de `/catalogos`, contexto territorial y etiquetas de variables + tests. |
 | `src/benchmark_workers.py`, `src/grafica_benchmark.py` | Evidencia de speedup de la fase MAP y su gráfica. |
 | `src/analisis_eda.py`, `src/exploracion/` | Tablas/figuras del EDA. |
 | `internal/cargador/` | Cargador concurrente de CSV en Go + tests. |
+| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/predict/persona`, `/catalogos`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). |
 | `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). TB2 #50: `/impacto/*`, `/predicciones`, `/ejecuciones*`, `/admin/logs`, `/admin/escalamiento`, sondeo de `/estado` de los nodos y búfer de logs; `internal/api/datos/` embebe copias de `reports/pc4/escalamiento_cluster*.csv` y `reports/go/completo_metricas.json`. |
 | `internal/impacto/consultas.go` | Consultas de impacto sobre `internal/impacto/datos/` embebidos (`go:embed`): resumen y territorios con filtros, orden, límite y prioridad + tests. |
 | `internal/seguridad/` | JWT HS256 con la librería estándar, contraseñas bcrypt, limitador por IP con limpieza periódica e IP real tras proxy + tests (ver `docs/seguridad.md`). |
