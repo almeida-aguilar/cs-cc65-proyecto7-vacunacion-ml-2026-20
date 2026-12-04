@@ -129,7 +129,11 @@ services:
       - ./reports/pc4:/app/reports/pc4
     networks: [cluster-ml]
 
+<<<<<<< HEAD
   # API REST/WebSocket (cmd/api). Solo en 127.0.0.1: el público entra por la SPA.
+=======
+  # API del PC4 (#29): usa MongoDB y Redis y expone el puerto configurado en .env.
+>>>>>>> main
   api:
     <<: *imagen-ml
     profiles: ["api"]
