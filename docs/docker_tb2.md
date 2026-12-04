@@ -67,8 +67,10 @@ saltándose el límite por IP (600/min y 10/min en el login). Por eso:
 
 - Docker Desktop (Windows/macOS) o Docker Engine + plugin Compose v2 (Linux).
 - Los shards de prueba `data/prueba/nodo1.csv` y `data/prueba/nodo2.csv` (no
-  se versionan). Se generan con `mise run data:prueba` (sintéticos si no hay
-  `data/modelo/train_raw.csv`) o se copian de la carpeta compartida.
+  se versionan). Se generan con `mise run data:prueba` (o `python src/generar_datos_prueba.py`).
+  Si no existe `data/modelo/train_raw.csv`, los sintéticos tienen las 50 variables de
+  `internal/impacto/datos/codificacion.json` (necesarias para `/predict/persona`). Los shards
+  copiados de la carpeta compartida deben tener esas 50 columnas y `deserto` al final.
 - Python 3 (solo biblioteca estándar) para la prueba de extremo a extremo.
 
 ## Arranque paso a paso
@@ -144,6 +146,14 @@ docker compose run --rm seed /app/bin/seed -mongo mongodb://mongo:27017 -base va
 La API arranca sin modelo (`/health` → `modelo_cargado: false`) hasta el primer
 entrenamiento; `POST /predict/persona` responde 503 mientras tanto.
 
+> Los shards de prueba de **10 columnas** (generados con una versión anterior de
+> `src/generar_datos_prueba.py`) no sirven: el modelo tiene 10 variables y `/predict/persona`
+> necesita las 50 de `internal/impacto/datos/codificacion.json`, así que responde 503 aunque
+> ya haya entrenado. Para corregirlo, baja el stack con sus volúmenes
+> (`docker compose --profile api --profile spa --profile entrenamiento down -v`), regenera los
+> shards con `python src/generar_datos_prueba.py` (50 variables, semilla 42, ~8 % de positivos),
+> vuelve a levantar el stack y entrena de nuevo.
+
 - Desde la SPA: pantalla **Entrenamiento** (rol admin; issue #53).
 - Por API, con un token de admin:
 
@@ -154,7 +164,8 @@ entrenamiento; `POST /predict/persona` responde 503 mientras tanto.
   curl -s "localhost:3000/api/ejecuciones?limite=1" -H "Authorization: Bearer $TOKEN"
   ```
 
-- La prueba de extremo a extremo entrena con 3 épocas.
+- La prueba de extremo a extremo entrena con 3 épocas. Con los shards de prueba (20 000 filas,
+  2 nodos) el paso 5 tarda unos 2 s en esta máquina; ese tiempo incluye el sondeo cada 2 s.
 - Con el coordinador de línea de comandos (PC4): `mise run docker:entrenar`.
 
 El modelo queda en el volumen `modelo-api` y se vuelve a cargar al reiniciar la API.
@@ -223,7 +234,8 @@ Con mise: `mise run docker:down` (conserva volúmenes) y `mise run tb2:limpiar` 
 | `nodo1`/`nodo2` `unhealthy` o salen con `no se pudo cargar el fragmento` | Faltan `data/prueba/nodo{1,2}.csv`: `mise run data:prueba` |
 | `seed` con código distinto de 0 y la API no arranca | Mira `docker compose logs seed`; suele ser MongoDB aún iniciando: `docker compose --profile api --profile spa up -d` de nuevo |
 | `Bind for 127.0.0.1:6379 failed: port is already allocated` | Otro Redis/Mongo local: cambia `REDIS_PUERTO_HOST` o `MONGO_PUERTO_HOST` en `.env` |
-| `/predict/persona` → 503 | Aún no hay modelo: entrena (sección anterior) |
+| `/predict/persona` → 503 | Aún no hay modelo: entrena (sección anterior). Si ya entrenaste, el modelo tiene 10 variables porque los shards son de 10 columnas: regenera con `python src/generar_datos_prueba.py`, baja con `down -v` y vuelve a entrenar |
+| `up --wait` termina con código 1 y `container vacunas-ml-coordinador-1 exited (0)` | Es normal con `--profile entrenamiento`: el coordinador entrena una vez (`restart: "no"`) y sale con 0. Revisa con `ps -a`. Además reescribe `reports/pc4/docker_servidor.json`, que está versionado: restáuralo con `git checkout -- reports/pc4/docker_servidor.json` si no quieres el cambio |
 | La SPA muestra «sin conexión» en `/ws` al entrar por otra IP o puerto | Añade ese origen en `ORIGEN_SPA` (o en `ORIGENES_PERMITIDOS`) y recrea la API: `docker compose --profile api --profile spa up -d api` |
 | 429 en el login tras varios intentos | Límite de 10 por minuto e IP; espera el `Retry-After` |
 | `no such service: api` en `logs`/`ps` | Faltan los perfiles: añade `--profile api --profile spa` |
