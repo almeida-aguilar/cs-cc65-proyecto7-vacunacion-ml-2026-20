@@ -20,6 +20,9 @@ info:
     (con `nodos_detalle`) y `log` (`{origen, mensaje}`).
 servers:
   - url: http://localhost:8080
+    description: API directa (desarrollo o Compose, solo en 127.0.0.1)
+  - url: /api
+    description: A través del nginx de la SPA (Docker Compose, http://localhost:3000/api)
 security:
   - bearerAuth: []
 paths:

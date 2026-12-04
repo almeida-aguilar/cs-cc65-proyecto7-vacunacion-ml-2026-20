@@ -173,6 +173,10 @@ func main() {
 		}
 	}
 
+	if err := validarSecretoJWT(opciones.secretoJWT); err != nil {
+		fmt.Println("Error:", err)
+		os.Exit(1)
+	}
 	secreto := []byte(opciones.secretoJWT)
 	if len(secreto) == 0 {
 		aleatorio, err := seguridad.SecretoAleatorio()

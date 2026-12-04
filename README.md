@@ -23,6 +23,8 @@ Tareas principales:
 | `mise run test:cargador` / `mise run test:benchmark` / `mise run test:entrenar` | Pruebas por área del codebase Go |
 | `mise run test:nodo` | Pruebas del worker ML: 2 nodos vs 1 worker tolerancia `1e-9` |
 | `mise run docker:up` / `docker:entrenar` / `docker:down` | Clúster completo con Docker Compose (Mongo, Redis, 2 nodos ML); ver [docs/docker_pc4.md](docs/docker_pc4.md) |
+| `mise run tb2:up` / `tb2:ps` / `tb2:logs` / `tb2:limpiar` | Sistema completo del TB2 (SPA en `:3000`, API, 2 nodos, Mongo, Redis y seed) con healthchecks; ver [docs/docker_tb2.md](docs/docker_tb2.md) |
+| `mise run tb2:e2e` | Prueba de extremo a extremo (login, roles, `/train`, `/predict/persona` con caché, caída de `nodo2`); guarda `reports/tb2/e2e_resultado.json` |
 | `mise run db:up` / `mise run db:down` | Levanta/elimina MongoDB 7 en Docker (puerto 27017, volumen `vacunas-mongo`) |
 | `mise run db:seed` | Inserta registros de prueba en la base `vacunas_prueba` (ver `docs/base_de_datos.md`) |
 | `mise run test:almacen` / `mise run test:almacen:mongo` | Pruebas del repositorio de datos: en memoria / contra MongoDB real (requiere `db:up`) |
@@ -53,8 +55,20 @@ Frontend en `spa/` (React 18 + TypeScript + Vite + Tailwind CSS v4). Detalles en
 cd spa && npm ci
 npm run dev:simulado   # sin backend: respuestas de ejemplo del contrato (http://localhost:5173)
 npm run dev            # con la API en :8080 (proxy de /api y /ws)
-docker compose --profile api --profile spa up -d   # nginx en http://localhost:3000
 ```
+
+### Despliegue completo con Docker Compose
+
+```bash
+cp .env.example .env   # y reemplaza JWT_SECRETO (openssl rand -base64 48); Compose falla si falta
+docker compose --profile api --profile spa up -d --build --wait   # http://localhost:3000
+python src/prueba_e2e_tb2.py                                       # prueba de extremo a extremo
+```
+
+Solo la SPA (nginx, puerto 3000) es pública; la API, MongoDB y Redis se publican
+en `127.0.0.1` y los nodos no se publican. Guía para Windows y Linux, variables,
+usuarios, entrenamiento, problemas frecuentes y evidencias (`reports/tb2/`) en
+[docs/docker_tb2.md](docs/docker_tb2.md).
 
 ## Parte A – Cargador concurrente y limpieza (Python)
 Ver `reports/informe_limpieza_y_analisis.md` (procedimiento, evidencias e insights) y la sección "Reproducir" del informe.

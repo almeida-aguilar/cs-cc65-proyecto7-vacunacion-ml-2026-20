@@ -1,0 +1,79 @@
+{
+  "fecha": "2026-12-04T13:28:58+00:00",
+  "base": "http://localhost:3000/api",
+  "plataforma": "Windows-10-10.0.26300-SP0",
+  "epocas": 3,
+  "segundos_totales": 11.177,
+  "pasos": 11,
+  "pasan": 11,
+  "fallan": 0,
+  "resultado": "PASA",
+  "detalle": [
+    {
+      "paso": "1. GET /health responde",
+      "estado": "PASA",
+      "segundos": 0.031,
+      "detalle": "nodos configurados 2, modelo cargado False"
+    },
+    {
+      "paso": "2. Login como admin",
+      "estado": "PASA",
+      "segundos": 0.061,
+      "detalle": "franz.toledo@correo.pe (admin)"
+    },
+    {
+      "paso": "3. Login como analista",
+      "estado": "PASA",
+      "segundos": 0.05,
+      "detalle": "analista@correo.pe (analista)"
+    },
+    {
+      "paso": "4. Analista recibe 403 en /metrics y /train",
+      "estado": "PASA",
+      "segundos": 0.031,
+      "detalle": "analista: 403 en /metrics y /train; sin token: 401"
+    },
+    {
+      "paso": "5. POST /train y fin en /ejecuciones",
+      "estado": "PASA",
+      "segundos": 2.034,
+      "detalle": "ejecución 6b12c00fe07ccb4474c2469c: 2 nodos, 20000 filas, 0.02 s"
+    },
+    {
+      "paso": "6. Métricas por época de la ejecución",
+      "estado": "PASA",
+      "segundos": 0.004,
+      "detalle": "3 épocas, pérdida final 0.5080"
+    },
+    {
+      "paso": "7. POST /predict/persona (cálculo)",
+      "estado": "PASA",
+      "segundos": 0.015,
+      "detalle": "probabilidad 0.6633, clase 1, origen calculo"
+    },
+    {
+      "paso": "8. POST /predict/persona (caché)",
+      "estado": "PASA",
+      "segundos": 0.003,
+      "detalle": "probabilidad 0.6633, clase 1, origen cache"
+    },
+    {
+      "paso": "9. /metrics con 2 nodos healthy",
+      "estado": "PASA",
+      "segundos": 0.005,
+      "detalle": "nodos: {'nodo-1': 'healthy', 'nodo-2': 'healthy'}"
+    },
+    {
+      "paso": "10. Parar nodo2: pasa a caido y la predicción sigue",
+      "estado": "PASA",
+      "segundos": 4.487,
+      "detalle": "nodos: {'nodo-1': 'healthy', 'nodo-2': 'caido'}; /predict/persona sigue respondiendo (probabilidad 0.6633, clase 1, origen cache)"
+    },
+    {
+      "paso": "11. Levantar nodo2: vuelve a healthy",
+      "estado": "PASA",
+      "segundos": 4.456,
+      "detalle": "nodos: {'nodo-1': 'healthy', 'nodo-2': 'healthy'}"
+    }
+  ]
+}
