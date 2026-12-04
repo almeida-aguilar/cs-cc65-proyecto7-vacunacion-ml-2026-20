@@ -31,3 +31,7 @@ mise.local.lock
 
 # Docker Compose: variables locales
 .env
+
+# SPA (spa/): dependencias y build; package-lock.json sí se versiona
+spa/node_modules/
+spa/dist/

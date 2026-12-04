@@ -26,8 +26,8 @@ sí está implementado** en `internal/coordinador` y `cmd/coordinador` (PC4, ver
 (ver `docs/api.md`). MongoDB está implementado como repositorio (`internal/almacen`, ver
 `docs/base_de_datos.md`). Docker Compose existe (`Dockerfile`, `docker-compose.yml`,
 `docs/docker_pc4.md`: Mongo, Redis y 2 nodos ML; la API se levanta con el perfil `api`). La caché Redis
-(#31) está implementada en `internal/cache` (ver `docs/redis.md`); la SPA **todavía no está implementada**; no la des
-como existentes. La documentación vigente de la Parte A es
+(#31) está implementada en `internal/cache` (ver `docs/redis.md`); la SPA base (`spa/`, issue #51) ya existe; sus pantallas se
+construyen en #52 y #53. No des por existentes las partes pendientes de TB2. La documentación vigente de la Parte A es
 `reports/informe_limpieza_y_analisis.md`; el resumen con la muestra por filas
 quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 
@@ -73,6 +73,7 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `cmd/entrenar/` | Entrena, elige umbral, guarda modelo y reportes. |
 | `cmd/benchmark/` | Mide carga y entrenamiento con 1, 2, 4, 8 y todos los núcleos. |
 | `cmd/coordinador/` | Entrena distribuido y guarda modelo + reporte del servidor. |
+| `spa/` | SPA VacunaRisk (React + TypeScript + Vite + Tailwind): login con JWT, rutas por rol, cliente `/api`, WebSocket compartido y modo simulado; nginx y Dockerfile propios (ver `spa/README.md`). |
 | `cmd/nodo/` | Worker ML: sirve un fragmento del CSV por TCP al coordinador. |
 | `Dockerfile`, `docker-compose.yml` | Imagen única y clúster Compose (mongo, seed, redis, nodo1/2, coordinador, api reservada); `.env.example`. |
 | `reports/` | Informes, métricas, figuras y reportes de Go versionados. |

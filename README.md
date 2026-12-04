@@ -43,6 +43,18 @@ Las tareas `data:prueba`, `pc4:escalamiento`, `pc4:latencia` y `pc4:race` genera
 
 Las tareas de Python también reenvían argumentos: `mise run data:cargar --workers 6 --bloque-mb 32`. Si no usas mise, los comandos equivalentes están en cada sección.
 
+## SPA VacunaRisk (TB2)
+
+Frontend en `spa/` (React 18 + TypeScript + Vite + Tailwind CSS v4). Detalles en
+[`spa/README.md`](spa/README.md).
+
+```bash
+cd spa && npm ci
+npm run dev:simulado   # sin backend: respuestas de ejemplo del contrato (http://localhost:5173)
+npm run dev            # con la API en :8080 (proxy de /api y /ws)
+docker compose --profile api --profile spa up -d   # nginx en http://localhost:3000
+```
+
 ## Parte A – Cargador concurrente y limpieza (Python)
 Ver `reports/informe_limpieza_y_analisis.md` (procedimiento, evidencias e insights) y la sección "Reproducir" del informe.
 Código en `src/`: `00_extraer.py`, `loader_concurrente.py`, `limpieza_comun.py`, `enriquecer_rural.py`, `construir_dataset.py`, `benchmark_workers.py`, `analisis_eda.py`. Los datos (`data/`) no se versionan.

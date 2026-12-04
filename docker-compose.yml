@@ -2,6 +2,7 @@
 # Levantar:   docker compose up -d
 # Entrenar:   docker compose --profile entrenamiento run --rm coordinador
 # API:        docker compose --profile api up -d   (cuando exista cmd/api)
+# SPA:        docker compose --profile api --profile spa up -d   (http://localhost:3000)
 
 name: vacunas-ml
 
@@ -130,15 +131,16 @@ services:
         condition: service_healthy
     networks: [cluster-ml]
 
-  # spa: reservada para el entregable 3 (TB2); no se implementa en PC4.
-  # spa:
-  #   build: ./spa
-  #   profiles: ["spa"]
-  #   ports:
-  #     - "3000:80"
-  #   depends_on:
-  #     - api
-  #   networks: [cluster-ml]
+  # SPA VacunaRisk (TB2): nginx sirve el build y redirige /api y /ws a la API.
+  spa:
+    build: ./spa
+    image: vacunas-spa:local
+    profiles: ["spa"]
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    networks: [cluster-ml]
 
 networks:
   cluster-ml:
