@@ -57,6 +57,9 @@ var reglasAcceso = []reglaAcceso{
 	{"", "/ejecuciones/", accesoAdmin},
 	{"", "/admin", accesoAdmin},
 	{"", "/admin/", accesoAdmin},
+	// TB2 #49
+	{http.MethodGet, "/catalogos", accesoAutenticado},
+	{http.MethodPost, "/predict/persona", accesoAutenticado},
 }
 
 // nivelDeRuta busca la regla que aplica; por defecto se exige autenticación.

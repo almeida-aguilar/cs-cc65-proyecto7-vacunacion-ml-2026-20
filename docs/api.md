@@ -11,6 +11,8 @@ Todas las rutas exigen `Authorization: Bearer <token>` salvo las marcadas como p
 | `POST /auth/login` | público | `{"correo","contrasena","rol"?}` → `{"token","expira","usuario":{correo,nombre,rol,iniciales}}`. 401 con el mismo mensaje si el correo o la contraseña fallan; 403 si se pide `admin` y el usuario es analista; 10 intentos/min por IP |
 | `GET /auth/yo` | analista o admin | `{"usuario":{...}}` con los datos del token |
 | `GET /health` | público | Estado, si hay modelo, nº de variables, nodos configurados |
+| `GET /catalogos` | analista o admin | Departamento → provincia → distrito (`nombre` normalizado y `etiqueta` para mostrar; ruralidad de la provincia), fabricantes, sexos y rango de fechas (#49) |
+| `POST /predict/persona` | analista o admin | Predicción a partir de datos legibles (edad, sexo, territorio, fabricante, fecha de 1.ª dosis): probabilidad, clase, persona normalizada, 5 `factores` y `contexto` territorial (#49, ver abajo) |
 | `POST /predict` | analista o admin | Una persona `{"entrada":[...]}` o un lote `{"columnas":[...],"filas":[[...],...]}` (máx. 1000; `columnas` opcional). Son 50 variables sin escalar, en el orden de `data/modelo/columnas.json`. Una persona devuelve probabilidad, clase, umbral, latencia y origen (`calculo`/`cache`); un lote devuelve `predicciones` en el mismo orden, `total`, `positivas` y la latencia del lote |
 | `POST /train` | solo admin | Entrena en los nodos ML por TCP (hiperparámetros opcionales). Responde `202` con el ID; solo uno a la vez (`409` si ya hay otro) |
 | `GET /metrics` | solo admin | Modelo vigente, clúster (nodos, entrenando), API (mediana/p95 de latencia, goroutines, memoria), última ejecución, métricas por época y evaluación |
@@ -68,6 +70,26 @@ mise run pc4:latencia -correo analista@correo.pe -contrasena vacunarisk2026   # 
 
 En Postman: primero `POST http://localhost:8080/auth/login`; luego `POST http://localhost:8080/predict` con Authorization → Bearer Token, Body → raw → JSON `{"entrada": [ ...50 números... ]}`. El tiempo de respuesta aparece arriba a la derecha (captura para #32).
 
+## Predicción legible: `GET /catalogos` y `POST /predict/persona` (#49)
+
+Contrato en [contrato_api_tb2.md](contrato_api_tb2.md) §3. La API arma el vector de 50 variables con `internal/impacto` (`codificacion.go`, tablas embebidas de `internal/impacto/datos/`, reglas en [datos_impacto.md](datos_impacto.md)) y aplica el modelo vigente.
+
+- **Normalización:** territorio, sexo y fabricante se pasan a mayúsculas, sin tildes (Ñ → N) y con espacios colapsados; `"Datem del Marañón"` y `"DATEM DEL MARANON"` son lo mismo. La respuesta devuelve los valores normalizados.
+- **Validación → 400** con `{"error": "..."}`: campo faltante, departamento/provincia/distrito inexistente (o provincia de otro departamento), edad fuera de 0–110, fecha mal formada o fuera de `[2021-02-09, 2025-11-30]`, sexo o fabricante fuera del catálogo. Sin modelo, o con un modelo que no usa las 50 variables de `columnas.json` → 503.
+- **Factores:** `peso × (valor − media) / desviación` con el escalador del propio modelo; las 5 de mayor valor absoluto, con signo (positivo sube el riesgo) y una etiqueta en español.
+- **Contexto:** tasa y personas del distrito, provincia y departamento, y la tasa nacional, de `territorios.json`; `ranking_nacional` es el puesto del distrito por tasa entre los 1885 (1 = la más alta; los empates comparten puesto).
+- **Caché, MongoDB y WebSocket:** la clave de caché es el hash del vector, la misma que `/predict`; el guardado va por la misma cola asíncrona y se publica un evento `prediccion` con `datos.persona`.
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" localhost:8080/catalogos | jq '.departamentos | length'   # 25
+curl -X POST localhost:8080/predict/persona -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json'   -d '{"edad":34,"sexo":"FEMENINO","departamento":"LORETO","provincia":"DATEM DEL MARANON","distrito":"CAHUAPANAS","fabricante":"SINOPHARM","fecha_primera_dosis":"2021-09-14"}'
+# error de validación (400)
+curl -X POST localhost:8080/predict/persona -H "Authorization: Bearer $TOKEN"   -d '{"edad":34,"sexo":"FEMENINO","departamento":"CAJAMARCA","provincia":"DATEM DEL MARANON","distrito":"CAHUAPANAS","fabricante":"SINOPHARM","fecha_primera_dosis":"2021-09-14"}'
+# {"error":"la provincia \"DATEM DEL MARANON\" no pertenece al departamento \"CAJAMARCA\" (está en LORETO)"}
+# latencia (docs/ejemplos/persona-p1.json es la persona de prueba-p1 en datos legibles)
+go run ./cmd/latencia -url http://localhost:8080/predict/persona -cuerpo docs/ejemplos/persona-p1.json   -correo analista@correo.pe -contrasena vacunarisk2026 -n 200 -salida reports/pc4/prueba_persona
+```
+
 ## Pruebas
 
-`mise run test:api` (con `-race`): todas las pruebas obtienen un token con un helper (`tokenDePrueba`); además 401/403/429, login, CORS y WebSocket con y sin token (ver [seguridad.md](seguridad.md)); validación de entradas, predicción y persistencia, 200 predicciones concurrentes, caché, Swagger, métricas, 409/400/503 y **entrenamiento de extremo a extremo con 2 nodos TCP reales** con progreso por WebSocket.
+`mise run test:api` (con `-race`): todas las pruebas obtienen un token con un helper (`tokenDePrueba`); además 401/403/429, login, CORS y WebSocket con y sin token (ver [seguridad.md](seguridad.md)); validación de entradas, predicción y persistencia, 200 predicciones concurrentes, caché, Swagger, métricas, `/catalogos` y `/predict/persona` (vector de prueba-p1, factores, validaciones, caché compartida con `/predict`, evento WebSocket y peticiones concurrentes), 409/400/503 y **entrenamiento de extremo a extremo con 2 nodos TCP reales** con progreso por WebSocket.

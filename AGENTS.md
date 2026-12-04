@@ -63,10 +63,11 @@ quedó corregido al final de `docs/resumen_del_proyecto_y_preprocesamiento.md`.
 | `src/construir_dataset.py` | Tres pasadas sobre las particiones: estadísticas, imputación/derivadas/muestreo estratificado y ensamblado final. |
 | `src/exportar_para_modelo.py` | Genera `data/modelo/{train,valid}_{raw,scaled}.csv` y `columnas.json`. |
 | `src/exportar_impacto.py`, `src/verificar_codificacion.py` | Generan y verifican `internal/impacto/datos/` (`codificacion.json`, `territorios.json`, `resumen.json`): agregados versionados para `/catalogos`, `/predict/persona` e `/impacto/*` (ver `docs/datos_impacto.md`). |
+| `internal/impacto/codificacion.go` | Tablas embebidas de `internal/impacto/datos/`: vector de 50 variables de una persona legible (mismas reglas que `construir_vector`), catálogo de `/catalogos`, contexto territorial y etiquetas de variables + tests. |
 | `src/benchmark_workers.py`, `src/grafica_benchmark.py` | Evidencia de speedup de la fase MAP y su gráfica. |
 | `src/analisis_eda.py`, `src/exploracion/` | Tablas/figuras del EDA. |
 | `internal/cargador/` | Cargador concurrente de CSV en Go + tests. |
-| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). |
+| `internal/api/` | API HTTP: `/health`, `/auth/login`, `/auth/yo`, `/predict`, `/predict/persona`, `/catalogos`, `/train`, `/metrics`, `/docs`, `/ws`; middlewares CORS, límite por IP y JWT con roles por ruta (`reglasAcceso`) + tests (ver `docs/api.md`). |
 | `internal/seguridad/` | JWT HS256 con la librería estándar, contraseñas bcrypt, limitador por IP con limpieza periódica e IP real tras proxy + tests (ver `docs/seguridad.md`). |
 | `cmd/api/` | Ejecutable de la API (flags o variables de entorno `NODOS`, `MONGO_URI`, `MONGO_BASE`, `PUERTO_API`, `MODELO`, `JWT_SECRETO`, `JWT_DURACION`, `ORIGENES_PERMITIDOS`, `LIMITE_PETICIONES`, `CONFIAR_PROXY`; `-usuarios-desarrollo` solo para desarrollo). |
 | `cmd/latencia/`, `cmd/escalamiento/` | Evidencias PC4: latencia de `/predict` (con `-token` o `-correo`/`-contrasena`) y escalamiento con 1, 2 y 4 nodos (ver `reports/pc4/README.md`). |
