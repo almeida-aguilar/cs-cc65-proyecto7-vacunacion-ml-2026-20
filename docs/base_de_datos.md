@@ -48,7 +48,17 @@ erDiagram
         string origen "calculo | cache | mongo"
         date fecha
     }
+    USUARIO {
+        string _id PK
+        string correo UK "minúsculas"
+        string nombre
+        string hash_contrasena "bcrypt"
+        string rol "analista | admin"
+        date creado
+    }
 ```
+
+`usuario` (issue #48) no se relaciona con las demás colecciones: sirve al inicio de sesión de la API ([seguridad.md](seguridad.md)). Solo guarda el hash bcrypt de la contraseña, que nunca se serializa a JSON.
 
 `configuracion` guarda solo los campos persistibles de `logreg.Configuracion` (tasa, épocas, lote, L2, peso de clase positiva, semilla, tolerancia, paciencia y mejora mínima); el original trae un conjunto de datos y un callback que no se pueden serializar.
 
@@ -62,10 +72,11 @@ erDiagram
 | `prediccion` | `{fecha: -1}` | Últimas predicciones |
 | `prediccion` | `{hash_entrada: 1, fecha: -1}` | *Fallback* de la caché (#31): predicción más reciente de una entrada |
 | `prediccion` | `{ejecucion_id: 1, fecha: -1}` | Predicciones por modelo |
+| `usuario` | `{correo: 1}` **único** (`correo_unico`) | Login por correo; impide cuentas duplicadas |
 
 ## Repositorio
 
-`almacen.Repositorio` (interfaz) con dos implementaciones: `Mongo` (driver oficial, pool de conexiones propio) y `Memoria` (`sync.RWMutex`, para pruebas). Los errores se envuelven con `%w`; los documentos inexistentes devuelven `almacen.ErrNoEncontrado`.
+`almacen.Repositorio` (interfaz) con dos implementaciones: `Mongo` (driver oficial, pool de conexiones propio) y `Memoria` (`sync.RWMutex`, para pruebas). Los errores se envuelven con `%w`; los documentos inexistentes devuelven `almacen.ErrNoEncontrado` y los correos repetidos al insertar un usuario, `almacen.ErrDuplicado`. `GuardarUsuario` hace un upsert por correo (lo usa `cmd/seed`, que se puede correr varias veces).
 
 ## Probar y ver los registros
 

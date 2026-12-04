@@ -1,7 +1,8 @@
 // Programa latencia: mide el tiempo de respuesta de un endpoint HTTP (por
 // defecto /predict de la API) con N peticiones y escribe el detalle en CSV y el
 // resumen (mediana, p95, mínimo, máximo) en JSON. Las peticiones de
-// calentamiento no se registran.
+// calentamiento no se registran. Como /predict exige JWT, usa -token o hace
+// login primero con -correo y -contrasena.
 package main
 
 import (
@@ -12,6 +13,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -42,8 +44,9 @@ type resumen struct {
 	CumpleCienMs bool    `json:"cumple_100ms"`
 }
 
-// medir envía calentamiento+n peticiones y devuelve las n últimas medidas.
-func medir(cliente *http.Client, url, metodo string, cuerpo []byte, n, calentamiento int) []muestra {
+// medir envía calentamiento+n peticiones y devuelve las n últimas medidas. Si
+// token no está vacío se envía como Authorization: Bearer.
+func medir(cliente *http.Client, url, metodo, token string, cuerpo []byte, n, calentamiento int) []muestra {
 	var muestras []muestra
 	for indice := 0; indice < calentamiento+n; indice++ {
 		peticion, err := http.NewRequest(metodo, url, bytes.NewReader(cuerpo))
@@ -51,6 +54,9 @@ func medir(cliente *http.Client, url, metodo string, cuerpo []byte, n, calentami
 		inicio := time.Now()
 		if err == nil {
 			peticion.Header.Set("Content-Type", "application/json")
+			if token != "" {
+				peticion.Header.Set("Authorization", "Bearer "+token)
+			}
 			var respuesta *http.Response
 			if respuesta, err = cliente.Do(peticion); err == nil {
 				_, _ = io.Copy(io.Discard, respuesta.Body) // incluye la descarga completa en el tiempo
@@ -64,6 +70,44 @@ func medir(cliente *http.Client, url, metodo string, cuerpo []byte, n, calentami
 		}
 	}
 	return muestras
+}
+
+// urlLogin deriva la URL de POST /auth/login a partir de la URL medida
+// (mismo esquema y host; con el prefijo /api si se mide a través de nginx).
+func urlLogin(destino string) (string, error) {
+	enlace, err := url.Parse(destino)
+	if err != nil || enlace.Host == "" {
+		return "", fmt.Errorf("URL inválida %q", destino)
+	}
+	ruta := "/auth/login"
+	if len(enlace.Path) >= 4 && enlace.Path[:4] == "/api" {
+		ruta = "/api" + ruta
+	}
+	return (&url.URL{Scheme: enlace.Scheme, Host: enlace.Host, Path: ruta}).String(), nil
+}
+
+// iniciarSesion hace POST /auth/login y devuelve el token.
+func iniciarSesion(cliente *http.Client, direccion, correo, contrasena string) (string, error) {
+	cuerpo, err := json.Marshal(map[string]string{"correo": correo, "contrasena": contrasena})
+	if err != nil {
+		return "", err
+	}
+	respuesta, err := cliente.Post(direccion, "application/json", bytes.NewReader(cuerpo))
+	if err != nil {
+		return "", fmt.Errorf("no se pudo iniciar sesión en %s: %w", direccion, err)
+	}
+	defer respuesta.Body.Close()
+	var datos struct {
+		Token string `json:"token"`
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(respuesta.Body).Decode(&datos); err != nil {
+		return "", fmt.Errorf("respuesta de login inválida (estado %d): %w", respuesta.StatusCode, err)
+	}
+	if respuesta.StatusCode != http.StatusOK || datos.Token == "" {
+		return "", fmt.Errorf("el login respondió %d: %s", respuesta.StatusCode, datos.Error)
+	}
+	return datos.Token, nil
 }
 
 // percentil usa el método del rango más cercano sobre una lista ordenada.
@@ -132,6 +176,9 @@ func main() {
 	cuerpo := flag.String("cuerpo", "data/prueba/predicciones.json", "archivo JSON enviado como cuerpo")
 	metodo := flag.String("metodo", http.MethodPost, "método HTTP")
 	carpeta := flag.String("salida", "reports/pc4", "carpeta de salida (para pruebas usa un nombre que empiece por prueba)")
+	token := flag.String("token", os.Getenv("API_TOKEN"), "JWT ya emitido (env API_TOKEN); si falta y hay -correo, se hace login")
+	correo := flag.String("correo", os.Getenv("LATENCIA_CORREO"), "correo para POST /auth/login antes de medir (env LATENCIA_CORREO)")
+	contrasena := flag.String("contrasena", os.Getenv("LATENCIA_CONTRASENA"), "contraseña para el login (env LATENCIA_CONTRASENA)")
 	flag.Parse()
 
 	if *n < 1 {
@@ -144,8 +191,24 @@ func main() {
 		os.Exit(1)
 	}
 
+	cliente := &http.Client{Timeout: 10 * time.Second}
+	if *token == "" && *correo != "" {
+		direccion, err := urlLogin(*url)
+		if err == nil {
+			*token, err = iniciarSesion(cliente, direccion, *correo, *contrasena)
+		}
+		if err != nil {
+			fmt.Println("Error:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("Sesión iniciada como %s\n", *correo)
+	}
+	if *token == "" {
+		fmt.Println("Aviso: sin -token ni -correo; la API responderá 401 si exige autenticación")
+	}
+
 	fmt.Printf("Midiendo %s %s: %d peticiones (+%d de calentamiento)\n", *metodo, *url, *n, *calentamiento)
-	muestras := medir(&http.Client{Timeout: 10 * time.Second}, *url, *metodo, datos, *n, *calentamiento)
+	muestras := medir(cliente, *url, *metodo, *token, datos, *n, *calentamiento)
 	r := resumir(muestras, *url, *metodo)
 	fmt.Printf("Exitosas %d/%d | mediana %.2f ms | p95 %.2f ms | mín %.2f ms | máx %.2f ms | cumple < 100 ms: %t\n",
 		r.Exitosas, r.Peticiones, r.MedianaMs, r.P95Ms, r.MinimoMs, r.MaximoMs, r.CumpleCienMs)

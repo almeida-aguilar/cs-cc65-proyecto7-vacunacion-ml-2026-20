@@ -1,5 +1,6 @@
 // Programa api: servidor HTTP que coordina el clúster de nodos ML, expone la
-// predicción y persiste resultados en MongoDB. Ver /docs para Swagger.
+// predicción y persiste resultados en MongoDB. Las rutas se protegen con JWT y
+// roles (docs/seguridad.md). Ver /docs para Swagger.
 package main
 
 import (
@@ -19,13 +20,25 @@ import (
 	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/almacen"
 	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/api"
 	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/cache"
+	"github.com/almeida-aguilar/cs-cc65-proyecto7-vacunacion-ml-2026-20/internal/seguridad"
 )
+
+// contrasenaSeedPorDefecto es la contraseña de los usuarios de prueba si no se
+// define SEED_CONTRASENA (la misma que usa cmd/seed).
+const contrasenaSeedPorDefecto = "vacunarisk2026"
 
 // opciones agrupa los flags de la línea de comandos.
 type opciones struct {
 	direccion, modelo, nodos, mongo, base, redis string
 	ttlRedis                                     time.Duration
 	entrenamiento                                api.DefectosEntrenamiento
+
+	secretoJWT, origenes string
+	duracionJWT          time.Duration
+	limitePeticiones     int
+	confiarProxy         bool
+	usuariosDesarrollo   bool
+	contrasenaDesarrollo string
 }
 
 // entorno devuelve la variable de entorno o, si está vacía, el valor por defecto.
@@ -62,6 +75,14 @@ func enteroDeEntorno(nombre string) int {
 	return 0
 }
 
+// logicoDeEntorno lee true/false (1, t, true...); si falta o es inválido usa el respaldo.
+func logicoDeEntorno(nombre string, respaldo bool) bool {
+	if valor, err := strconv.ParseBool(os.Getenv(nombre)); err == nil {
+		return valor
+	}
+	return respaldo
+}
+
 // realDeEntorno lee un real positivo; 0 si falta o es inválido.
 func realDeEntorno(nombre string) float64 {
 	if valor, err := strconv.ParseFloat(os.Getenv(nombre), 64); err == nil && valor > 0 {
@@ -82,7 +103,14 @@ func leerOpciones() opciones {
 	flag.IntVar(&o.entrenamiento.Epocas, "epocas", enteroDeEntorno("EPOCAS"), "épocas por defecto de POST /train (env EPOCAS; 0 = 10)")
 	flag.IntVar(&o.entrenamiento.Lote, "lote", enteroDeEntorno("LOTE"), "tamaño de lote por defecto de POST /train (env LOTE; 0 = 1024)")
 	flag.Float64Var(&o.entrenamiento.PesoPositivo, "peso-positivo", realDeEntorno("PESO_POSITIVO"), "peso de la clase positiva por defecto de POST /train (env PESO_POSITIVO; 0 = 12.43)")
+	flag.StringVar(&o.secretoJWT, "jwt-secreto", os.Getenv("JWT_SECRETO"), "secreto HS256 de los tokens, al menos 32 caracteres; vacío = aleatorio (env JWT_SECRETO; preferir la variable para no exponerlo en la lista de procesos)")
+	flag.DurationVar(&o.duracionJWT, "jwt-duracion", duracionDeEntorno("JWT_DURACION", seguridad.DuracionPorDefecto), "vigencia de los tokens (env JWT_DURACION, ej. 8h)")
+	flag.StringVar(&o.origenes, "origenes", entorno("ORIGENES_PERMITIDOS", strings.Join(api.OrigenesPorDefecto, ",")), "orígenes CORS permitidos, separados por comas (env ORIGENES_PERMITIDOS)")
+	flag.IntVar(&o.limitePeticiones, "limite-peticiones", enteroDeEntorno("LIMITE_PETICIONES"), "peticiones por IP y minuto (env LIMITE_PETICIONES; 0 = 600)")
+	flag.BoolVar(&o.confiarProxy, "confiar-proxy", logicoDeEntorno("CONFIAR_PROXY", false), "tomar la IP de X-Real-IP/X-Forwarded-For; solo detrás de nginx (env CONFIAR_PROXY)")
+	flag.BoolVar(&o.usuariosDesarrollo, "usuarios-desarrollo", logicoDeEntorno("USUARIOS_DESARROLLO", false), "SOLO DESARROLLO: sin -mongo, crea los usuarios de prueba en memoria con SEED_CONTRASENA (env USUARIOS_DESARROLLO)")
 	flag.Parse()
+	o.contrasenaDesarrollo = os.Getenv("SEED_CONTRASENA")
 	return o
 }
 
@@ -120,20 +148,42 @@ func main() {
 		log.Printf("caché en Redis (TTL de predicciones %v)", opciones.ttlRedis)
 	}
 
-	var nodos []string
-	for _, direccion := range strings.Split(opciones.nodos, ",") {
-		if direccion = strings.TrimSpace(direccion); direccion != "" {
-			nodos = append(nodos, direccion)
+	if opciones.usuariosDesarrollo {
+		if repositorio != nil {
+			log.Println("Aviso: -usuarios-desarrollo se ignora con -mongo; crea los usuarios con cmd/seed")
+		} else {
+			repositorio = almacen.NuevaMemoria()
+			if err := sembrarUsuariosDesarrollo(ctx, repositorio, opciones.contrasenaDesarrollo); err != nil {
+				fmt.Println("Error:", err)
+				os.Exit(1)
+			}
 		}
+	}
+
+	secreto := []byte(opciones.secretoJWT)
+	if len(secreto) == 0 {
+		aleatorio, err := seguridad.SecretoAleatorio()
+		if err != nil {
+			fmt.Println("Error:", err)
+			os.Exit(1)
+		}
+		secreto = aleatorio
+		log.Println("Aviso: falta JWT_SECRETO; se generó un secreto aleatorio y los tokens no sobrevivirán a un reinicio de la API")
 	}
 
 	servidor, err := api.NuevoServidor(api.Opciones{
 		RutaModelo: opciones.modelo,
-		Nodos:      nodos,
+		Nodos:      separarPorComas(opciones.nodos),
 		Repo:       repositorio,
 		Cache:      memoria,
 
 		Entrenamiento: opciones.entrenamiento,
+
+		SecretoJWT:         secreto,
+		DuracionToken:      opciones.duracionJWT,
+		OrigenesPermitidos: separarPorComas(opciones.origenes),
+		LimitePeticiones:   opciones.limitePeticiones,
+		ConfiarProxy:       opciones.confiarProxy,
 	})
 	if err != nil {
 		fmt.Println("Error:", err)
@@ -162,10 +212,44 @@ func main() {
 		servidor.Cerrar()
 	}()
 
-	log.Printf("API escuchando en %s (nodos: %v) — documentación en /docs", opciones.direccion, nodos)
+	log.Printf("API escuchando en %s (nodos: %v, orígenes CORS: %s, confiar en proxy: %t) — documentación en /docs",
+		opciones.direccion, separarPorComas(opciones.nodos), opciones.origenes, opciones.confiarProxy)
 	if err := servidorHTTP.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fmt.Println("Error:", err)
 		os.Exit(1)
 	}
 	<-terminado
+}
+
+// separarPorComas divide una lista "a, b,c" e ignora los elementos vacíos.
+func separarPorComas(lista string) []string {
+	var elementos []string
+	for _, elemento := range strings.Split(lista, ",") {
+		if elemento = strings.TrimSpace(elemento); elemento != "" {
+			elementos = append(elementos, elemento)
+		}
+	}
+	return elementos
+}
+
+// sembrarUsuariosDesarrollo crea en el repositorio en memoria los usuarios de
+// prueba del contrato. Es solo para desarrollo (probar el login sin MongoDB).
+func sembrarUsuariosDesarrollo(ctx context.Context, repositorio almacen.Repositorio, contrasena string) error {
+	if contrasena == "" {
+		contrasena = contrasenaSeedPorDefecto
+		log.Printf("Aviso: falta SEED_CONTRASENA; los usuarios de desarrollo usan la contraseña por defecto %q", contrasena)
+	}
+	for _, usuario := range almacen.UsuariosDePrueba() {
+		hash, err := seguridad.HashContrasena(contrasena)
+		if err != nil {
+			return fmt.Errorf("no se pudo preparar el usuario %s: %w", usuario.Correo, err)
+		}
+		usuario.HashContrasena = hash
+		if err := repositorio.GuardarUsuario(ctx, &usuario); err != nil {
+			return fmt.Errorf("no se pudo crear el usuario %s: %w", usuario.Correo, err)
+		}
+		log.Printf("usuario de desarrollo %s (%s)", usuario.Correo, usuario.Rol)
+	}
+	log.Println("Aviso: usuarios de desarrollo en memoria; no uses -usuarios-desarrollo en producción")
+	return nil
 }

@@ -3,6 +3,8 @@ package api
 import (
 	_ "embed"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -15,20 +17,25 @@ var especificacionOpenAPI []byte
 // cliente WebSocket (panel de administración del entregable 3).
 const intervaloMetricas = 5 * time.Second
 
-// actualizador convierte la petición HTTP en WebSocket. Se acepta cualquier
-// origen porque la SPA se servirá desde otro puerto; al no haber cookies de
-// sesión no hay riesgo de secuestro entre sitios.
-var actualizador = websocket.Upgrader{
-	ReadBufferSize:  1024,
-	WriteBufferSize: 4096,
-	CheckOrigin:     func(r *http.Request) bool { return true },
+// origenWebSocketPermitido es el CheckOrigin del WebSocket: acepta clientes
+// sin cabecera Origin (scripts, pruebas), el mismo origen que la API y los
+// orígenes de ORIGENES_PERMITIDOS. El token del query ya autentica al cliente;
+// esto además impide que una página ajena reutilice un token robado desde el
+// navegador de la víctima.
+func (s *Servidor) origenWebSocketPermitido(r *http.Request) bool {
+	origen := r.Header.Get("Origin")
+	if origen == "" || s.origenPermitido(origen) {
+		return true
+	}
+	enlace, err := url.Parse(origen)
+	return err == nil && strings.EqualFold(enlace.Host, r.Host)
 }
 
 // websocket atiende GET /ws: envía en JSON las predicciones, el progreso de
 // los entrenamientos y una instantánea de métricas cada pocos segundos.
 // Solo una goroutine escribe en la conexión (requisito de gorilla/websocket).
 func (s *Servidor) websocket(w http.ResponseWriter, r *http.Request) {
-	conexion, err := actualizador.Upgrade(w, r, nil)
+	conexion, err := s.actualizador.Upgrade(w, r, nil)
 	if err != nil {
 		return // Upgrade ya respondió con el error HTTP correspondiente
 	}
@@ -99,7 +106,7 @@ const paginaSwagger = `<!doctype html>
   <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
   <script>
     window.onload = function () {
-      window.ui = SwaggerUIBundle({ url: "/openapi.yaml", dom_id: "#swagger-ui" });
+      window.ui = SwaggerUIBundle({ url: "/openapi.yaml", dom_id: "#swagger-ui", persistAuthorization: true });
     };
   </script>
 </body>

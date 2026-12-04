@@ -4,16 +4,20 @@ Código en `internal/api` (lógica) y `cmd/api` (ejecutable). Contrato OpenAPI e
 
 ## Endpoints
 
-| Método y ruta | Qué hace |
-|---|---|
-| `GET /health` | Estado, si hay modelo, nº de variables, nodos configurados |
-| `POST /predict` | Una persona `{"entrada":[...]}` o un lote `{"columnas":[...],"filas":[[...],...]}` (máx. 1000; `columnas` opcional). Son 50 variables sin escalar, en el orden de `data/modelo/columnas.json`. Una persona devuelve probabilidad, clase, umbral, latencia y origen (`calculo`/`cache`); un lote devuelve `predicciones` en el mismo orden, `total`, `positivas` y la latencia del lote |
-| `POST /train` | Entrena en los nodos ML por TCP (hiperparámetros opcionales). Responde `202` con el ID; solo uno a la vez (`409` si ya hay otro) |
-| `GET /metrics` | Modelo vigente, clúster (nodos, entrenando), API (mediana/p95 de latencia, goroutines, memoria), última ejecución, métricas por época y evaluación |
-| `GET /ws` | WebSocket con eventos JSON: `conectado`, `prediccion`, `prediccion_lote`, `inicio`, `progreso`, `fin`, `error` y `metricas` (cada 5 s) |
-| `GET /docs`, `GET /openapi.yaml` | Swagger UI y especificación |
+Todas las rutas exigen `Authorization: Bearer <token>` salvo las marcadas como públicas; el token se obtiene con `POST /auth/login` (detalles en [seguridad.md](seguridad.md)).
 
-Los errores son siempre `{"error": "..."}` con el código HTTP adecuado (400, 409, 503). Cada respuesta incluye la cabecera `X-Latencia-ms`. CORS abierto para la SPA del entregable 3.
+| Método y ruta | Acceso | Qué hace |
+|---|---|---|
+| `POST /auth/login` | público | `{"correo","contrasena","rol"?}` → `{"token","expira","usuario":{correo,nombre,rol,iniciales}}`. 401 con el mismo mensaje si el correo o la contraseña fallan; 403 si se pide `admin` y el usuario es analista; 10 intentos/min por IP |
+| `GET /auth/yo` | analista o admin | `{"usuario":{...}}` con los datos del token |
+| `GET /health` | público | Estado, si hay modelo, nº de variables, nodos configurados |
+| `POST /predict` | analista o admin | Una persona `{"entrada":[...]}` o un lote `{"columnas":[...],"filas":[[...],...]}` (máx. 1000; `columnas` opcional). Son 50 variables sin escalar, en el orden de `data/modelo/columnas.json`. Una persona devuelve probabilidad, clase, umbral, latencia y origen (`calculo`/`cache`); un lote devuelve `predicciones` en el mismo orden, `total`, `positivas` y la latencia del lote |
+| `POST /train` | solo admin | Entrena en los nodos ML por TCP (hiperparámetros opcionales). Responde `202` con el ID; solo uno a la vez (`409` si ya hay otro) |
+| `GET /metrics` | solo admin | Modelo vigente, clúster (nodos, entrenando), API (mediana/p95 de latencia, goroutines, memoria), última ejecución, métricas por época y evaluación |
+| `GET /ws?token=...` | analista o admin | WebSocket con eventos JSON: `conectado`, `prediccion`, `prediccion_lote`, `inicio`, `progreso`, `fin`, `error` y `metricas` (cada 5 s) |
+| `GET /docs`, `GET /openapi.yaml` | público | Swagger UI (botón **Authorize** para el token) y especificación |
+
+Los errores son siempre `{"error": "..."}` con el código HTTP adecuado (400, 401, 403, 409, 429, 503). Cada respuesta incluye la cabecera `X-Latencia-ms`; los 429 incluyen `Retry-After`. CORS solo para los orígenes de `ORIGENES_PERMITIDOS` (por defecto `http://localhost:3000` y `http://localhost:5173`), con `Vary: Origin`. Límite de 600 peticiones por minuto e IP (`LIMITE_PETICIONES`).
 
 ## Cómo funciona en Go
 
@@ -39,7 +43,7 @@ flowchart LR
 - **WebSocket:** un hub con un canal con búfer por cliente; si un cliente es lento se le descarta el evento en vez de bloquear a quien publica. Una sola goroutine escribe por conexión (requisito de `gorilla/websocket`).
 - **Cierre ordenado:** `http.Server.Shutdown`, luego `Servidor.Cerrar()` (cancela, vacía la cola y espera a las goroutines).
 - **Redis (#31):** `internal/cache` implementa `api.Cache`: `/predict` consulta Redis, luego MongoDB (`origen` `cache`/`mongo`/`calculo`) y guarda los pesos del modelo. Ver [redis.md](redis.md).
-- **JWT:** no se implementa en el PC4 (el enunciado lo marca como opcional). Se hará con el inicio de sesión de la SPA en el entregable 3.
+- **Seguridad (#48):** middlewares CORS → límite por IP → JWT con roles. Verificar el token es un HMAC en memoria y el limitador solo toma un `sync.Mutex` un instante, así que `/predict` sigue sin esperar a la base de datos. Ver [seguridad.md](seguridad.md).
 
 ## Ejecutar
 
@@ -48,19 +52,22 @@ mise run db:up                                   # MongoDB
 # nodos ML (en otras terminales; cada uno con su fragmento de datos)
 go run ./cmd/nodo -servidor :9001 -nodo nodo-1 -csv data/modelo/train_raw.csv -max-filas 50000
 go run ./cmd/nodo -servidor :9002 -nodo nodo-2 -csv data/modelo/train_raw.csv -max-filas 50000
+go run ./cmd/seed -mongo mongodb://localhost:27017 -base vacunas -solo-usuarios   # usuarios de prueba (SEED_CONTRASENA)
 mise run api -nodos localhost:9001,localhost:9002 -mongo mongodb://localhost:27017
+# sin MongoDB (solo desarrollo): mise run api -usuarios-desarrollo
 ```
 
 ```bash
 curl localhost:8080/health
-curl -X POST localhost:8080/train -d '{"epocas":6,"lote":1024}'
-curl localhost:8080/metrics
+TOKEN=$(curl -s localhost:8080/auth/login -H 'Content-Type: application/json'   -d '{"correo":"franz.toledo@correo.pe","contrasena":"vacunarisk2026","rol":"admin"}' | jq -r .token)
+curl -X POST localhost:8080/train -H "Authorization: Bearer $TOKEN" -d '{"epocas":6,"lote":1024}'
+curl -H "Authorization: Bearer $TOKEN" localhost:8080/metrics
 mise run data:prueba                             # crea data/prueba/predicciones.json (lote de 30 filas)
-mise run pc4:latencia                            # mediana y p95 -> reports/pc4/latencia_*.{csv,json}
+mise run pc4:latencia -correo analista@correo.pe -contrasena vacunarisk2026   # o -token $TOKEN
 ```
 
-En Postman: `POST http://localhost:8080/predict`, Body → raw → JSON `{"entrada": [ ...50 números... ]}`. El tiempo de respuesta aparece arriba a la derecha (captura para #32).
+En Postman: primero `POST http://localhost:8080/auth/login`; luego `POST http://localhost:8080/predict` con Authorization → Bearer Token, Body → raw → JSON `{"entrada": [ ...50 números... ]}`. El tiempo de respuesta aparece arriba a la derecha (captura para #32).
 
 ## Pruebas
 
-`mise run test:api` (con `-race`): validación de entradas, predicción y persistencia, 200 predicciones concurrentes, caché, Swagger, métricas, 409/400/503 y **entrenamiento de extremo a extremo con 2 nodos TCP reales** con progreso por WebSocket.
+`mise run test:api` (con `-race`): todas las pruebas obtienen un token con un helper (`tokenDePrueba`); además 401/403/429, login, CORS y WebSocket con y sin token (ver [seguridad.md](seguridad.md)); validación de entradas, predicción y persistencia, 200 predicciones concurrentes, caché, Swagger, métricas, 409/400/503 y **entrenamiento de extremo a extremo con 2 nodos TCP reales** con progreso por WebSocket.

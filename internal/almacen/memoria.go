@@ -6,6 +6,7 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Memoria es un Repositorio en memoria para pruebas. Un mutex de lectura y
@@ -15,12 +16,13 @@ type Memoria struct {
 	ejecuciones  map[string]Ejecucion
 	metricas     []Metrica
 	predicciones []Prediccion
+	usuarios     map[string]Usuario // por correo normalizado
 	contador     atomic.Int64
 }
 
 // NuevaMemoria crea un repositorio vacío.
 func NuevaMemoria() *Memoria {
-	return &Memoria{ejecuciones: map[string]Ejecucion{}}
+	return &Memoria{ejecuciones: map[string]Ejecucion{}, usuarios: map[string]Usuario{}}
 }
 
 func (m *Memoria) nuevoID(prefijo string) string {
@@ -142,6 +144,53 @@ func (m *Memoria) PrediccionPorHash(_ context.Context, hash string) (*Prediccion
 	}
 	copia := *mejor
 	return &copia, nil
+}
+
+// InsertarUsuario implementa Repositorio.
+func (m *Memoria) InsertarUsuario(_ context.Context, usuario *Usuario) error {
+	usuario.Correo = NormalizarCorreo(usuario.Correo)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, existe := m.usuarios[usuario.Correo]; existe {
+		return fmt.Errorf("no se pudo insertar el usuario %q: %w", usuario.Correo, ErrDuplicado)
+	}
+	if usuario.ID == "" {
+		usuario.ID = m.nuevoID("us")
+	}
+	if usuario.Creado.IsZero() {
+		usuario.Creado = time.Now().UTC()
+	}
+	m.usuarios[usuario.Correo] = *usuario
+	return nil
+}
+
+// GuardarUsuario implementa Repositorio.
+func (m *Memoria) GuardarUsuario(_ context.Context, usuario *Usuario) error {
+	usuario.Correo = NormalizarCorreo(usuario.Correo)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if existente, existe := m.usuarios[usuario.Correo]; existe {
+		usuario.ID, usuario.Creado = existente.ID, existente.Creado
+	} else {
+		usuario.ID = m.nuevoID("us")
+		if usuario.Creado.IsZero() {
+			usuario.Creado = time.Now().UTC()
+		}
+	}
+	m.usuarios[usuario.Correo] = *usuario
+	return nil
+}
+
+// UsuarioPorCorreo implementa Repositorio.
+func (m *Memoria) UsuarioPorCorreo(_ context.Context, correo string) (*Usuario, error) {
+	correo = NormalizarCorreo(correo)
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	usuario, existe := m.usuarios[correo]
+	if !existe {
+		return nil, fmt.Errorf("no se encontró el usuario %q: %w", correo, ErrNoEncontrado)
+	}
+	return &usuario, nil
 }
 
 // Cerrar implementa Repositorio; no hay recursos que liberar.
