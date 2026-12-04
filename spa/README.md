@@ -17,8 +17,10 @@ cd spa
 npm ci
 ```
 
-**Sin backend (modo simulado).** `pedir` responde con los ejemplos del contrato y
-el WebSocket emite un evento `metricas` cada 5 s:
+**Sin backend (modo simulado).** `pedir` responde con los ejemplos del contrato
+(`/impacto/*` y `/catalogos` con un extracto real de `internal/impacto/datos/`;
+`POST /predict/persona` con una fórmula de prueba que valida como la API) y el
+WebSocket emite `metricas` cada 5 s y una `prediccion` de una persona al azar cada 7 s:
 
 ```bash
 npm run dev:simulado          # equivale a VITE_USAR_SIMULACION=1 npm run dev
@@ -72,6 +74,7 @@ docker build --build-arg VITE_USAR_SIMULACION=1 -t vacunas-spa:demo spa
 | `src/api/` | `pedir` (cliente HTTP con Bearer y errores tipados), tipos del contrato, servicios y hooks de React Query. |
 | `src/autenticacion/` | `AutenticacionProvider`, `useAutenticacion` y rutas protegidas por rol. |
 | `src/ws/` | WebSocket único compartido (`ProveedorWs`, `useWs`, `useEventoWs`) con reconexión exponencial. |
-| `src/componentes/` | Sidebar, Topbar, Layout, Tarjeta, Kpi, Campo, Boton, Insignia y pastilla de estado. |
-| `src/paginas/` | Login, pantallas internas (placeholder hasta los issues #52/#53) y «Sin permisos». |
-| `src/simulacion/` | Servidor y datos simulados (solo con `VITE_USAR_SIMULACION=1`). |
+| `src/componentes/` | Sidebar, Topbar, Layout, Tarjeta, Kpi, Campo, Boton, Insignia, pastilla de estado, BarraHorizontal, Medidor y estados de consulta (esqueleto, error con «Reintentar», vacío). |
+| `src/paginas/` | Login, Panel de impacto (`/`), Simulador (`/simulador`), Prioridades (`/prioridades`), placeholders de #53 y «Sin permisos». |
+| `src/utilidades/` | Formato de números es-PE (`30.654.524`, `8,69 %`), textos legibles, errores y exportación CSV (BOM UTF-8, separador `,`). |
+| `src/simulacion/` | Servidor y datos simulados (solo con `VITE_USAR_SIMULACION=1`); `territoriosSimulados.ts` es un extracto generado de `territorios.json`. |

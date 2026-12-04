@@ -8,12 +8,8 @@ import type {
   Metrica,
   MetricasEvaluacion,
   RegistroLog,
-  RespuestaCatalogos,
   RespuestaMetricas,
-  RespuestaPrediccionLote,
-  RespuestaPrediccionPersona,
   RespuestaSalud,
-  RespuestaTerritorios,
   ResumenImpacto,
 } from '../api/tipos.ts'
 
@@ -27,67 +23,7 @@ export const salud: RespuestaSalud = {
   segundos_activo: 812.3,
 }
 
-export const catalogos: RespuestaCatalogos = {
-  departamentos: [
-    {
-      nombre: 'LORETO',
-      etiqueta: 'Loreto',
-      provincias: [
-        {
-          nombre: 'DATEM DEL MARANON',
-          etiqueta: 'Datem del Marañón',
-          zona_rural: true,
-          pct_rural: 0.71,
-          distritos: [{ nombre: 'CAHUAPANAS', etiqueta: 'Cahuapanas' }],
-        },
-      ],
-    },
-  ],
-  fabricantes: ['PFIZER', 'SINOPHARM', 'ASTRAZENECA', 'MODERNA', 'DESCONOCIDO', 'OTRO'],
-  sexos: ['FEMENINO', 'MASCULINO'],
-  fecha_inicio_campana: '2021-02-09',
-  fecha_corte: '2025-11-30',
-}
-
-export const prediccionPersona: RespuestaPrediccionPersona = {
-  probabilidad: 0.67,
-  clase: 1,
-  umbral: 0.48,
-  latencia_ms: 1.06,
-  origen: 'calculo',
-  ejecucion_id: 'ej-1130',
-  persona: {
-    edad: 34,
-    sexo: 'FEMENINO',
-    departamento: 'LORETO',
-    provincia: 'DATEM DEL MARANON',
-    distrito: 'CAHUAPANAS',
-    zona_rural: true,
-    fabricante: 'SINOPHARM',
-    fecha_primera_dosis: '2021-09-14',
-    grupo_etario: '30-39',
-  },
-  factores: [{ variable: 'te_distrito', etiqueta: 'Tasa histórica del distrito', aporte: 0.81 }],
-  contexto: {
-    distrito: { tasa: 0.403, personas: 1861, ranking_nacional: 3 },
-    provincia: { tasa: 0.197, personas: 38664 },
-    departamento: { tasa: 0.129, personas: 412345 },
-    nacional: { tasa: 0.0659 },
-  },
-}
-
-export const prediccionLote: RespuestaPrediccionLote = {
-  predicciones: [
-    { probabilidad: 0.67, clase: 1, origen: 'calculo' },
-    { probabilidad: 0.12, clase: 0, origen: 'cache' },
-  ],
-  total: 2,
-  positivas: 1,
-  umbral: 0.48,
-  latencia_ms: 0.41,
-  ejecucion_id: 'ej-1130',
-}
-
+// Cifras de internal/impacto/datos/resumen.json.
 export const resumenImpacto: ResumenImpacto = {
   personas: 30654524,
   desertores: 2020252,
@@ -96,33 +32,49 @@ export const resumenImpacto: ResumenImpacto = {
   urbana: { personas: 25898186, tasa: 0.062 },
   riesgo_relativo: 1.4,
   diferencia_pp: 2.49,
-  ic95_pp: [2.46, 2.52],
+  ic95_pp: [2.46, 2.51],
   modelo_referencia: { auc: 0.878, sensibilidad: 0.814, umbral: 0.48 },
-  por_edad_zona: [{ grupo: '0-4', tasa_urbana: 0.573, tasa_rural: 0.505, razon: 0.88 }],
-  por_fabricante: [{ fabricante: 'MODERNA', personas: 632, tasa: 0.821 }],
-  por_trimestre: [{ trimestre: '2021T1', personas: 123, tasa: 0.005 }],
-}
-
-export function territorios(nivel: unknown): RespuestaTerritorios {
-  return {
-    nivel: nivel === 'departamento' || nivel === 'distrito' ? nivel : 'provincia',
-    promedio_nacional: 0.0659,
-    items: [
-      {
-        departamento: 'LORETO',
-        provincia: 'LORETO',
-        distrito: null,
-        etiqueta: 'Loreto',
-        personas: 60178,
-        desertores: 13164,
-        tasa: 0.219,
-        zona_rural: true,
-        pct_rural: 0.62,
-        por_recuperar: 13164,
-        prioridad: 'alta',
-      },
-    ],
-  }
+  por_edad_zona: [
+    { grupo: '0-4', tasa_urbana: 0.573, tasa_rural: 0.505, razon: 0.88 },
+    { grupo: '5-11', tasa_urbana: 0.17, tasa_rural: 0.179, razon: 1.05 },
+    { grupo: '12-17', tasa_urbana: 0.064, tasa_rural: 0.096, razon: 1.5 },
+    { grupo: '18-29', tasa_urbana: 0.046, tasa_rural: 0.067, razon: 1.45 },
+    { grupo: '30-39', tasa_urbana: 0.039, tasa_rural: 0.057, razon: 1.46 },
+    { grupo: '40-49', tasa_urbana: 0.03, tasa_rural: 0.05, razon: 1.69 },
+    { grupo: '50-59', tasa_urbana: 0.024, tasa_rural: 0.045, razon: 1.88 },
+    { grupo: '60-69', tasa_urbana: 0.021, tasa_rural: 0.039, razon: 1.86 },
+    { grupo: '70+', tasa_urbana: 0.026, tasa_rural: 0.036, razon: 1.4 },
+  ],
+  por_fabricante: [
+    { fabricante: 'PFIZER', personas: 11528498, tasa: 0.03 },
+    { fabricante: 'SINOPHARM', personas: 8977154, tasa: 0.023 },
+    { fabricante: 'ASTRAZENECA', personas: 1417354, tasa: 0.02 },
+    { fabricante: 'MODERNA', personas: 632, tasa: 0.821 },
+    { fabricante: 'DESCONOCIDO', personas: 8730886, tasa: 0.164 },
+  ],
+  por_trimestre: [
+    { trimestre: '2020T3', personas: 189, tasa: 0.0 },
+    { trimestre: '2020T4', personas: 1362, tasa: 0.123 },
+    { trimestre: '2021T1', personas: 666487, tasa: 0.005 },
+    { trimestre: '2021T2', personas: 3873210, tasa: 0.009 },
+    { trimestre: '2021T3', personas: 11996024, tasa: 0.012 },
+    { trimestre: '2021T4', personas: 8289020, tasa: 0.054 },
+    { trimestre: '2022T1', personas: 4022372, tasa: 0.125 },
+    { trimestre: '2022T2', personas: 704744, tasa: 0.337 },
+    { trimestre: '2022T3', personas: 329860, tasa: 0.541 },
+    { trimestre: '2022T4', personas: 340168, tasa: 0.454 },
+    { trimestre: '2023T1', personas: 185328, tasa: 0.59 },
+    { trimestre: '2023T2', personas: 84658, tasa: 0.839 },
+    { trimestre: '2023T3', personas: 31683, tasa: 0.77 },
+    { trimestre: '2023T4', personas: 40979, tasa: 0.813 },
+    { trimestre: '2024T1', personas: 58896, tasa: 0.907 },
+    { trimestre: '2024T2', personas: 7291, tasa: 0.919 },
+    { trimestre: '2024T3', personas: 10179, tasa: 0.962 },
+    { trimestre: '2024T4', personas: 1371, tasa: 0.964 },
+    { trimestre: '2025T1', personas: 1050, tasa: 0.915 },
+    { trimestre: '2025T2', personas: 5066, tasa: 0.938 },
+    { trimestre: '2025T3', personas: 4587, tasa: 0.924 },
+  ],
 }
 
 export const evaluacion: MetricasEvaluacion = {
