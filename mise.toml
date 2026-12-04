@@ -105,6 +105,13 @@ run = "python src/construir_dataset.py"
 description = "Genera los CSV numéricos que consume Go en data/modelo/"
 run = "python src/exportar_para_modelo.py"
 
+[tasks."data:impacto"]
+description = "Genera internal/impacto/datos/*.json (codificación, territorios y resumen) y verifica 1000 vectores"
+run = [
+  "python src/exportar_impacto.py",
+  "python src/verificar_codificacion.py",
+]
+
 [tasks."data:eda"]
 description = "Genera tablas y figuras del análisis exploratorio"
 run = "python src/analisis_eda.py"
