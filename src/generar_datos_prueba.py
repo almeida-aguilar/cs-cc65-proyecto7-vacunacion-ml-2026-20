@@ -1,8 +1,10 @@
 """Genera los datos pequeños de prueba del PC4 en data/prueba/.
 
 Si existe data/modelo/train_raw.csv toma sus primeras N filas; si no, genera
-datos sintéticos con la misma forma (columnas numéricas y `deserto` 0/1 al
-final, ~8 % de positivos, semilla 42) y lo avisa. Las filas se reparten en
+datos sintéticos con las 50 variables de `internal/impacto/datos/codificacion.json`
+(mismo orden, `deserto` 0/1 al final, ~8 % de positivos, semilla 42) y lo avisa.
+Así el modelo entrenado con estos shards admite `POST /predict/persona`, que
+necesita el vector completo de 50 variables. Las filas se reparten en
 `nodo1.csv`, `nodo2.csv`, ... con la misma cabecera, para levantar los nodos ML
 sin copiar el dataset completo. También escribe `predicciones.json` con 30
 filas de ejemplo (sin la etiqueta) para medir la latencia de /predict.
@@ -20,11 +22,19 @@ from pathlib import Path
 SEMILLA = 42
 FRACCION_POSITIVOS = 0.08
 FILAS_PREDICCION = 30
-COLUMNAS_SINTETICAS = [
-    "edad", "dias_desde_inicio", "te_provincia", "te_distrito", "edad_imputada",
-    "sexo_masculino", "zona_rural", "pct_rural_provincia", "mes_sin", "mes_cos",
-]
+RAIZ = Path(__file__).resolve().parent.parent
+CODIFICACION = RAIZ / "internal" / "impacto" / "datos" / "codificacion.json"
 ETIQUETA = "deserto"
+
+
+def cargar_codificacion(ruta: Path = CODIFICACION):
+    """Lee las tablas de codificación; la lista de columnas sale de aquí, no se copia."""
+    with ruta.open(encoding="utf-8") as archivo:
+        codificacion = json.load(archivo)
+    columnas = codificacion["columnas"]
+    if len(columnas) != codificacion["n_variables"]:
+        raise ValueError(f"{ruta}: {len(columnas)} columnas pero n_variables = {codificacion['n_variables']}")
+    return codificacion
 
 
 def leer_reales(ruta: Path, filas: int):
@@ -40,36 +50,65 @@ def leer_reales(ruta: Path, filas: int):
     return cabecera, datos
 
 
-def generar_sinteticos(filas: int):
-    """Datos sintéticos con la forma del dataset real (etiqueta al final).
+def acotar(valor: float, minimo: float = 0.0, maximo: float = 1.0) -> float:
+    """Limita un valor al intervalo [minimo, maximo]."""
+    return min(max(valor, minimo), maximo)
 
-    Usa solo la biblioteca estándar para no exigir pandas/numpy.
+
+def generar_sinteticos(filas: int, codificacion):
+    """Datos sintéticos con las 50 variables del modelo (etiqueta al final).
+
+    Las variables de un mismo grupo son one-hot: exactamente una categoría
+    activa por fila (grupo etario, fabricante y departamento). El fabricante
+    OTRO no se activa porque en los datos limpios está vacío. Usa solo la
+    biblioteca estándar para no exigir pandas/numpy.
     """
     azar = random.Random(SEMILLA)
+    columnas = codificacion["columnas"]
+    grupos_edad = codificacion["edad"]["grupos"]
+    fabricantes = codificacion["fabricantes"]
+    pesos_fabricante = fabricantes["observados_con_ventana"]
+    nombres_fabricante = [nombre for nombre in pesos_fabricante if nombre in fabricantes["columnas"]]
+    pesos = [pesos_fabricante[nombre] for nombre in nombres_fabricante]
+    departamentos = codificacion["departamentos"]
+    nombres_departamento = sorted(departamentos)
+    prior = codificacion["defecto"]["prior_te"]
+
     registros = []
     for _ in range(filas):
-        edad = azar.randint(5, 89)
-        dias = azar.randint(0, 1399)
-        te_provincia = min(max(azar.gauss(0.12, 0.04), 0.0), 1.0)
-        te_distrito = min(max(azar.gauss(0.12, 0.05), 0.0), 1.0)
-        edad_imputada = int(azar.random() < 0.05)
+        edad = int(acotar(round(azar.gauss(40, 22)), 0, 100))
+        grupo = next(g for g in grupos_edad if g["desde"] <= edad < g["hasta_excluido"])
+        fabricante = azar.choices(nombres_fabricante, weights=pesos)[0]
+        departamento = departamentos[azar.choice(nombres_departamento)]
         sexo = azar.randint(0, 1)
-        rural = int(azar.random() < 0.2)
-        pct_rural = azar.random()
+        pct_rural = acotar(departamento["pct_rural_defecto"] + azar.gauss(0, 0.1))
+        rural = int(pct_rural > 0.5)
+        te_provincia = acotar(azar.gauss(prior, 0.04))
+        te_distrito = acotar(te_provincia + azar.gauss(0, 0.02))
+        dias = azar.randint(0, 1399)
         mes = azar.randint(0, 11)
+        edad_imputada = int(azar.random() < 0.05)
         # La deserción depende débilmente de algunas variables; el umbral se
         # recalibra abajo para que la tasa media sea FRACCION_POSITIVOS.
-        puntaje = 8 * (te_provincia - 0.12) + 0.4 * rural - 0.004 * (edad - 40) + azar.gauss(0, 0.5)
+        puntaje = 8 * (te_provincia - prior) + 0.4 * rural - 0.004 * (edad - 40) + azar.gauss(0, 0.5)
+
+        valores = {
+            "edad": edad, "dias_desde_inicio": dias, "te_provincia": te_provincia,
+            "te_distrito": te_distrito, "edad_imputada": edad_imputada, "sexo_masculino": sexo,
+            "zona_rural": rural, "pct_rural_provincia": pct_rural,
+            "mes_sin": math.sin(2 * math.pi * mes / 12), "mes_cos": math.cos(2 * math.pi * mes / 12),
+            grupo["columna"]: 1, departamento["columna"]: 1,
+            fabricantes["columnas"][fabricante]: 1,
+        }
+        fila = [valores.get(columna, 0) for columna in columnas]
         registros.append((puntaje, [
-            edad, dias, round(te_provincia, 7), round(te_distrito, 7), edad_imputada, sexo, rural,
-            round(pct_rural, 7), round(math.sin(2 * math.pi * mes / 12), 7),
-            round(math.cos(2 * math.pi * mes / 12), 7),
+            f"{valor:.7g}" if isinstance(valor, float) else str(valor) for valor in fila
         ]))
+
     puntajes = sorted(puntaje for puntaje, _ in registros)
     umbral = puntajes[int(len(puntajes) * (1 - FRACCION_POSITIVOS))]
-    texto = [[f"{valor:g}" for valor in variables] + [str(int(puntaje >= umbral))]
-             for puntaje, variables in registros]
-    return COLUMNAS_SINTETICAS + [ETIQUETA], texto
+    texto = [fila + [str(int(puntaje >= umbral))] for puntaje, fila in registros]
+    return columnas + [ETIQUETA], texto
 
 
 def escribir_fragmentos(cabecera, filas, carpeta: Path, fragmentos: int):
@@ -114,9 +153,11 @@ def main() -> int:
         cabecera, filas = leer_reales(entrada, args.filas)
         print(f"Datos reales: {len(filas)} filas de {entrada}")
     else:
+        codificacion = cargar_codificacion()
         print(f"AVISO: no existe {entrada}; se generan datos SINTÉTICOS (semilla {SEMILLA}, "
-              f"~{FRACCION_POSITIVOS:.0%} de positivos) con la misma forma.")
-        cabecera, filas = generar_sinteticos(args.filas)
+              f"~{FRACCION_POSITIVOS:.0%} de positivos) con las {codificacion['n_variables']} variables de "
+              f"{CODIFICACION.relative_to(RAIZ)}.")
+        cabecera, filas = generar_sinteticos(args.filas, codificacion)
     if len(filas) < args.fragmentos:
         print("Error: el CSV de entrada tiene menos filas que fragmentos.")
         return 1

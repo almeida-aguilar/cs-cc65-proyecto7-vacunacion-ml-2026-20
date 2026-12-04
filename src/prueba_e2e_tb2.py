@@ -202,6 +202,7 @@ class PruebaE2E:
         self.resultados = []
         self.token_admin = None
         self.token_analista = None
+        self.esperas_login = []
         self.ejecucion_id = None
 
     def paso(self, nombre, funcion):
@@ -232,22 +233,37 @@ class PruebaE2E:
         return f"nodos configurados {cuerpo.get('nodos_configurados')}, modelo cargado {cuerpo.get('modelo_cargado')}"
 
     def login(self, correo, rol):
-        codigo, respuesta = self.cliente.pedir(
-            "POST", "/auth/login", cuerpo={"correo": correo, "contrasena": self.argumentos.contrasena, "rol": rol}
-        )
+        cuerpo = {"correo": correo, "contrasena": self.argumentos.contrasena, "rol": rol}
+        codigo, respuesta, cabeceras = self.cliente.pedir_crudo("POST", "/auth/login", cuerpo=cuerpo)
+        if codigo == 429:
+            # El límite de 10 logins por minuto por IP cuenta también los intentos
+            # previos (de esta prueba o de otra ejecución): esperar el Retry-After y
+            # reintentar una sola vez.
+            espera = cabeceras.get("Retry-After", "")
+            if not espera.isdigit():
+                raise FalloPaso(f"login de {correo} como {rol}: 429 sin Retry-After numérico ({respuesta})")
+            time.sleep(int(espera) + 1)
+            self.esperas_login.append(int(espera))
+            codigo, respuesta, _ = self.cliente.pedir_crudo("POST", "/auth/login", cuerpo=cuerpo)
         if codigo != 200 or not respuesta or not respuesta.get("token"):
             raise FalloPaso(f"login de {correo} como {rol}: código {codigo} ({respuesta})")
         if respuesta["usuario"]["rol"] != rol:
             raise FalloPaso(f"el token de {correo} tiene rol {respuesta['usuario']['rol']}, se esperaba {rol}")
         return respuesta["token"]
 
+    def _nota_espera(self):
+        """Texto para el detalle del paso cuando el login tuvo que esperar un 429."""
+        if not self.esperas_login:
+            return ""
+        return f" (429 previo: se esperó {self.esperas_login[-1]} s y se reintentó)"
+
     def login_admin(self):
         self.token_admin = self.login(CORREO_ADMIN, "admin")
-        return f"{CORREO_ADMIN} (admin)"
+        return f"{CORREO_ADMIN} (admin){self._nota_espera()}"
 
     def login_analista(self):
         self.token_analista = self.login(CORREO_ANALISTA, "analista")
-        return f"{CORREO_ANALISTA} (analista)"
+        return f"{CORREO_ANALISTA} (analista){self._nota_espera()}"
 
     def roles_analista(self):
         self.cliente.esperar("GET", "/metrics", 403, self.token_analista)
