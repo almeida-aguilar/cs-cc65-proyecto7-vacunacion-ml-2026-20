@@ -306,6 +306,9 @@ func (s *Servidor) Handler() http.Handler {
 	mux.HandleFunc("GET /ws", s.websocket)
 	mux.HandleFunc("GET /docs", s.documentacion)
 	mux.HandleFunc("GET /openapi.yaml", s.especificacion)
+	// TB2 #49
+	mux.HandleFunc("GET /catalogos", s.catalogos)
+	mux.HandleFunc("POST /predict/persona", s.predecirPersona)
 	return s.conSeguridad(mux)
 }
 
