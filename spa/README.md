@@ -20,7 +20,13 @@ npm ci
 **Sin backend (modo simulado).** `pedir` responde con los ejemplos del contrato
 (`/impacto/*` y `/catalogos` con un extracto real de `internal/impacto/datos/`;
 `POST /predict/persona` con una fórmula de prueba que valida como la API) y el
-WebSocket emite `metricas` cada 5 s y una `prediccion` de una persona al azar cada 7 s:
+WebSocket emite `metricas` cada 5 s y una `prediccion` de una persona al azar cada 7 s.
+Para las pantallas de administración, `POST /train` corre un entrenamiento simulado
+(`inicio` → un `progreso` por época → `fin` con la evaluación de referencia; otro
+`POST /train` mientras corre devuelve 409), `/ejecuciones` trae un historial con una
+ejecución fallida, `/admin/escalamiento` las 6 corridas reales y `/admin/logs` un
+registro que crece con el evento `log`. En `/cluster` hay botones para tumbar y
+restablecer un nodo (o abre la SPA con `?nodo_caido=nodo-2`):
 
 ```bash
 npm run dev:simulado          # equivale a VITE_USAR_SIMULACION=1 npm run dev
@@ -74,7 +80,9 @@ docker build --build-arg VITE_USAR_SIMULACION=1 -t vacunas-spa:demo spa
 | `src/api/` | `pedir` (cliente HTTP con Bearer y errores tipados), tipos del contrato, servicios y hooks de React Query. |
 | `src/autenticacion/` | `AutenticacionProvider`, `useAutenticacion` y rutas protegidas por rol. |
 | `src/ws/` | WebSocket único compartido (`ProveedorWs`, `useWs`, `useEventoWs`) con reconexión exponencial. |
-| `src/componentes/` | Sidebar, Topbar, Layout, Tarjeta, Kpi, Campo, Boton, Insignia, pastilla de estado, BarraHorizontal, Medidor y estados de consulta (esqueleto, error con «Reintentar», vacío). |
-| `src/paginas/` | Login, Panel de impacto (`/`), Simulador (`/simulador`), Prioridades (`/prioridades`), placeholders de #53 y «Sin permisos». |
+| `src/componentes/` | Sidebar, Topbar, Layout, Tarjeta, Kpi, Campo, Boton, Insignia, pastilla de estado, BarraHorizontal, Medidor, GraficoLineas (SVG propio con tabla accesible), Consola (autoscroll que se pausa) y estados de consulta (esqueleto, error con «Reintentar», vacío). |
+| `src/paginas/` | Login, Panel de impacto (`/`), Simulador (`/simulador`), Prioridades (`/prioridades`), Entrenamiento (`/entrenamiento`) y Clúster (`/cluster`) solo para admin, y «Sin permisos». |
+| `src/paginas/entrenamiento/` | Formulario de `POST /train` con validación, ejecución en curso y curva de aprendizaje (HTTP + eventos `progreso`), consola de eventos, evaluación del modelo e historial con comparación de curvas. |
+| `src/paginas/cluster/` | Topología, origen de las predicciones, tabla de nodos con último latido, escalamiento, latencia de /predict y registros en vivo. |
 | `src/utilidades/` | Formato de números es-PE (`30.654.524`, `8,69 %`), textos legibles, errores y exportación CSV (BOM UTF-8, separador `,`). |
-| `src/simulacion/` | Servidor y datos simulados (solo con `VITE_USAR_SIMULACION=1`); `territoriosSimulados.ts` es un extracto generado de `territorios.json`. |
+| `src/simulacion/` | Servidor y datos simulados (solo con `VITE_USAR_SIMULACION=1`); `territoriosSimulados.ts` es un extracto generado de `territorios.json`; `entrenamientoSimulado.ts` y `clusterSimulado.ts` imitan `/train`, `/ejecuciones`, `/metrics`, los nodos y los logs. |

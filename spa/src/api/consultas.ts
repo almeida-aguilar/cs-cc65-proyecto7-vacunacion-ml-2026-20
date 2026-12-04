@@ -1,6 +1,6 @@
 // Hooks de React Query sobre la API.
 
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { capitalizar } from '../utilidades/textos.ts'
 import { api } from './servicios.ts'
@@ -106,4 +106,75 @@ export function useNombreTerritorio(): (departamento: string, provincia?: string
     },
     [etiquetas],
   )
+}
+
+// ---------- Administración (#53) ----------
+
+export const clavesAdmin = {
+  metricas: ['admin', 'metricas'] as const,
+  ejecuciones: (limite: number) => ['admin', 'ejecuciones', limite] as const,
+  todasLasEjecuciones: ['admin', 'ejecuciones'] as const,
+  metricasEjecucion: (id: string) => ['admin', 'ejecucion', id, 'metricas'] as const,
+  logs: ['admin', 'logs'] as const,
+  escalamiento: ['admin', 'escalamiento'] as const,
+}
+
+/**
+ * `GET /metrics`. El evento `metricas` del WebSocket la mantiene al día
+ * (ver useMetricasEnVivo); si el socket cae se vuelve a pedir cada 10 s.
+ */
+export function useMetricas(sinConexionEnVivo = false) {
+  return useQuery({
+    queryKey: clavesAdmin.metricas,
+    queryFn: api.metricas,
+    staleTime: 5_000,
+    refetchInterval: sinConexionEnVivo ? 10_000 : false,
+  })
+}
+
+export function useEjecuciones(limite = 20) {
+  return useQuery({
+    queryKey: clavesAdmin.ejecuciones(limite),
+    queryFn: () => api.ejecuciones(limite),
+    staleTime: 10_000,
+  })
+}
+
+/**
+ * Ejecución y sus métricas por época. Una ejecución terminada no cambia, así
+ * que su respuesta no caduca; una en curso se vuelve a pedir cada
+ * `intervaloEnCurso` ms (solo si se pasa, p. ej. cuando el WebSocket cayó).
+ */
+export function useMetricasEjecucion(id: string | null, intervaloEnCurso: number | false = false) {
+  return useQuery({
+    queryKey: clavesAdmin.metricasEjecucion(id ?? ''),
+    queryFn: () => api.metricasEjecucion(id ?? ''),
+    enabled: id !== null,
+    staleTime: (consulta) => (consulta.state.data?.ejecucion.estado === 'en_curso' ? 0 : Infinity),
+    refetchInterval: (consulta) =>
+      consulta.state.data?.ejecucion.estado === 'en_curso' ? intervaloEnCurso : false,
+  })
+}
+
+/** Métricas de varias ejecuciones a la vez (tabla y comparación de curvas). */
+export function useMetricasDeEjecuciones(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: clavesAdmin.metricasEjecucion(id),
+      queryFn: () => api.metricasEjecucion(id),
+      staleTime: Infinity,
+    })),
+  })
+}
+
+export function useLogs() {
+  return useQuery({ queryKey: clavesAdmin.logs, queryFn: () => api.logs(200), staleTime: Infinity })
+}
+
+export function useEscalamiento() {
+  return useQuery({ queryKey: clavesAdmin.escalamiento, queryFn: api.escalamiento, staleTime: Infinity })
+}
+
+export function useEntrenar() {
+  return useMutation({ mutationFn: api.entrenar })
 }

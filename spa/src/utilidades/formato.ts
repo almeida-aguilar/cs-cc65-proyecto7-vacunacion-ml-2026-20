@@ -72,3 +72,42 @@ export function ordinal(valor: number): string {
   if (valor === 1 || valor === 3) return `${valor}.er`
   return `${valor}.º`
 }
+
+/** Segundos con un decimal (o dos si es menos de 10 s): 1.4 → «1,4 s», 0.777 → «0,78 s». */
+export function formatearSegundos(segundos: number): string {
+  if (segundos >= 60) {
+    const minutos = Math.floor(segundos / 60)
+    return `${minutos} min ${formatearEntero(segundos - minutos * 60)} s`
+  }
+  return `${formatearNumero(segundos, segundos < 10 ? 2 : 1)} s`
+}
+
+/** Tiempo transcurrido legible: 3200 ms → «hace 3 s», 125000 → «hace 2 min». */
+export function formatearHace(milisegundos: number): string {
+  const segundos = Math.max(0, Math.round(milisegundos / 1000))
+  if (segundos < 60) return `hace ${segundos} s`
+  const minutos = Math.floor(segundos / 60)
+  if (minutos < 60) return `hace ${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  if (horas < 48) return `hace ${horas} h`
+  return `hace ${Math.floor(horas / 24)} d`
+}
+
+/** Fecha y hora local «30/11/2026 09:51» de una fecha RFC3339. */
+export function formatearFechaHora(fecha: string): string {
+  const instante = new Date(fecha)
+  if (Number.isNaN(instante.getTime())) return '—'
+  return instante.toLocaleString('es-PE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+
+/** Megabytes sin decimales a partir de 10 MB: 41.2 → «41 MB», 3.46 → «3,5 MB». */
+export function formatearMb(megabytes: number): string {
+  return `${formatearNumero(megabytes, megabytes < 10 ? 1 : 0)} MB`
+}

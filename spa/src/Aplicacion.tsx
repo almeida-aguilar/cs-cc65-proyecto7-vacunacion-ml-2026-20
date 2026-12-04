@@ -4,9 +4,10 @@ import { ErrorApi } from './api/cliente.ts'
 import { AutenticacionProvider } from './autenticacion/AutenticacionProvider.tsx'
 import { RutaConRol, RutaProtegida } from './autenticacion/RutaProtegida.tsx'
 import { Layout } from './componentes/Layout.tsx'
+import { Cluster } from './paginas/Cluster.tsx'
+import { Entrenamiento } from './paginas/Entrenamiento.tsx'
 import { Login } from './paginas/Login.tsx'
 import { NoEncontrada } from './paginas/NoEncontrada.tsx'
-import { PaginaPendiente } from './paginas/PaginaPendiente.tsx'
 import { PanelImpacto } from './paginas/PanelImpacto.tsx'
 import { Prioridades } from './paginas/Prioridades.tsx'
 import { Simulador } from './paginas/Simulador.tsx'
@@ -39,12 +40,7 @@ export function Aplicacion() {
                     path="entrenamiento"
                     element={
                       <RutaConRol roles={['admin']}>
-                        <PaginaPendiente
-                          titulo="Entrenamiento distribuido"
-                          subtitulo="Regresión logística con parameter server: el coordinador suma los gradientes que envían los nodos por TCP"
-                          issue="#53"
-                          datos="POST /train, /ejecuciones, /metrics y eventos inicio/progreso/fin/error"
-                        />
+                        <Entrenamiento />
                       </RutaConRol>
                     }
                   />
@@ -53,12 +49,7 @@ export function Aplicacion() {
                     path="cluster"
                     element={
                       <RutaConRol roles={['admin']}>
-                        <PaginaPendiente
-                          titulo="Clúster y métricas"
-                          subtitulo="Panel de administración · GET /metrics cada 5 s por WebSocket"
-                          issue="#53"
-                          datos="/metrics, /admin/escalamiento, /admin/logs y eventos metricas/log"
-                        />
+                        <Cluster />
                       </RutaConRol>
                     }
                   />
