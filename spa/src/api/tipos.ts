@@ -365,7 +365,7 @@ export interface DatosEventoWs {
   conectado: DatosMetricasWs
   metricas: DatosMetricasWs
   prediccion: DatosPrediccionWs
-  prediccion_lote: { total: number; positivas: number; latencia_ms: number }
+  prediccion_lote: { total: number; positivas: number; latencia_ms: number; umbral?: number }
   inicio: Ejecucion
   progreso: Metrica
   fin: { ejecucion: Ejecucion; evaluacion: EvaluacionReferencia }

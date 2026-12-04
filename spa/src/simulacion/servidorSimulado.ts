@@ -2,8 +2,16 @@
 // desarrollar la SPA sin backend. Solo se carga con VITE_USAR_SIMULACION=1.
 
 import { construirRuta, type OpcionesPedir, type RespuestaCruda } from '../api/cliente.ts'
-import type { PeticionLogin, Rol, Usuario } from '../api/tipos.ts'
+import type { PeticionLogin, PeticionPersona, PeticionPrediccionLote, Rol, Usuario } from '../api/tipos.ts'
 import * as ejemplos from './ejemplos.ts'
+import { publicarSimulado } from './eventosSimulados.ts'
+import {
+  catalogosSimulados,
+  ErrorValidacionSimulada,
+  predecirLoteSimulado,
+  predecirPersonaSimulada,
+  territoriosSimulados,
+} from './impactoSimulado.ts'
 
 const LATENCIA_SIMULADA_MS = 250
 const LIMITE_LOGIN_POR_MINUTO = 10
@@ -79,6 +87,16 @@ function iniciarSesion(peticion: PeticionLogin): RespuestaCruda {
   return responder(200, { token: codificarToken(usuario), expira, usuario })
 }
 
+/** Responde 200 con el resultado o 400 con el mensaje de validación. */
+function conValidacion(calcular: () => unknown): RespuestaCruda {
+  try {
+    return responder(200, calcular())
+  } catch (causa) {
+    if (causa instanceof ErrorValidacionSimulada) return error(400, causa.message)
+    throw causa
+  }
+}
+
 const RUTAS_SOLO_ADMIN = [/^\/train$/, /^\/metrics$/, /^\/ejecuciones/, /^\/admin\//]
 
 /** Atiende una petición como lo haría la API real (códigos y cuerpos del contrato). */
@@ -109,15 +127,25 @@ export async function responderSimulado(
     case 'GET /auth/yo':
       return responder(200, { usuario })
     case 'GET /catalogos':
-      return responder(200, ejemplos.catalogos)
+      return responder(200, catalogosSimulados())
     case 'POST /predict/persona':
-      return responder(200, ejemplos.prediccionPersona)
+      return conValidacion(() => {
+        const resultado = predecirPersonaSimulada(opciones.cuerpo as PeticionPersona)
+        const { factores: _f, contexto: _c, ejecucion_id: _e, ...datos } = resultado
+        publicarSimulado('prediccion', datos)
+        return resultado
+      })
     case 'POST /predict':
-      return responder(200, ejemplos.prediccionLote)
+      return conValidacion(() => {
+        const resultado = predecirLoteSimulado(opciones.cuerpo as PeticionPrediccionLote)
+        const { total, positivas, umbral, latencia_ms } = resultado
+        publicarSimulado('prediccion_lote', { total, positivas, umbral, latencia_ms })
+        return resultado
+      })
     case 'GET /impacto/resumen':
       return responder(200, ejemplos.resumenImpacto)
     case 'GET /impacto/territorios':
-      return responder(200, ejemplos.territorios(opciones.parametros?.nivel))
+      return conValidacion(() => territoriosSimulados(opciones.parametros ?? {}))
     case 'POST /train':
       return responder(202, { id: ejemplos.ejecucion.id, estado: 'en_curso', nodos: 2 })
     case 'GET /ejecuciones':

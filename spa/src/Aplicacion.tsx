@@ -7,6 +7,9 @@ import { Layout } from './componentes/Layout.tsx'
 import { Login } from './paginas/Login.tsx'
 import { NoEncontrada } from './paginas/NoEncontrada.tsx'
 import { PaginaPendiente } from './paginas/PaginaPendiente.tsx'
+import { PanelImpacto } from './paginas/PanelImpacto.tsx'
+import { Prioridades } from './paginas/Prioridades.tsx'
+import { Simulador } from './paginas/Simulador.tsx'
 import { ProveedorWs } from './ws/ProveedorWs.tsx'
 
 const clienteConsultas = new QueryClient({
@@ -30,28 +33,8 @@ export function Aplicacion() {
               <Route path="/login" element={<Login />} />
               <Route element={<RutaProtegida />}>
                 <Route element={<Layout />}>
-                  <Route
-                    index
-                    element={
-                      <PaginaPendiente
-                        titulo="Panel de impacto social"
-                        subtitulo="Deserción de la 2.ª dosis COVID-19 en 30,6 millones de personas del Registro Nacional de Vacunación"
-                        issue="#52"
-                        datos="/impacto/resumen, /impacto/territorios y eventos «prediccion»"
-                      />
-                    }
-                  />
-                  <Route
-                    path="simulador"
-                    element={
-                      <PaginaPendiente
-                        titulo="Simulador de riesgo individual"
-                        subtitulo="Probabilidad de que una persona no regrese por su 2.ª dosis · POST /predict"
-                        issue="#52"
-                        datos="/catalogos, POST /predict/persona y POST /predict (lote)"
-                      />
-                    }
-                  />
+                  <Route index element={<PanelImpacto />} />
+                  <Route path="simulador" element={<Simulador />} />
                   <Route
                     path="entrenamiento"
                     element={
@@ -65,17 +48,7 @@ export function Aplicacion() {
                       </RutaConRol>
                     }
                   />
-                  <Route
-                    path="prioridades"
-                    element={
-                      <PaginaPendiente
-                        titulo="Prioridades para brigadas móviles"
-                        subtitulo="Respuesta a la pregunta de impacto: dónde y a quién buscar primero"
-                        issue="#52"
-                        datos="/impacto/territorios por provincia, distrito y departamento"
-                      />
-                    }
-                  />
+                  <Route path="prioridades" element={<Prioridades />} />
                   <Route
                     path="cluster"
                     element={
