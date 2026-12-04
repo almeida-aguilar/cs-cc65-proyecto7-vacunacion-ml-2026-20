@@ -55,7 +55,7 @@ func (s *Servidor) websocket(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	if err := conexion.WriteJSON(evento{Tipo: "conectado", Fecha: time.Now().UTC(), Datos: s.instantanea()}); err != nil {
+	if err := conexion.WriteJSON(evento{Tipo: "conectado", Fecha: time.Now().UTC(), Datos: s.instantaneaWS()}); err != nil {
 		return
 	}
 	metricas := time.NewTicker(intervaloMetricas)
@@ -70,7 +70,7 @@ func (s *Servidor) websocket(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-metricas.C:
-			if err := conexion.WriteJSON(evento{Tipo: "metricas", Fecha: time.Now().UTC(), Datos: s.instantanea()}); err != nil {
+			if err := conexion.WriteJSON(evento{Tipo: "metricas", Fecha: time.Now().UTC(), Datos: s.instantaneaWS()}); err != nil {
 				return
 			}
 		case <-latido.C:

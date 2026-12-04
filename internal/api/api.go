@@ -94,6 +94,14 @@ type Opciones struct {
 	LimiteLogin int
 	// ConfiarProxy toma la IP de X-Real-IP / X-Forwarded-For (solo detrás de nginx).
 	ConfiarProxy bool
+
+	// NodosEstado son las direcciones HTTP (host:puerto) de GET /estado de cada
+	// nodo, en el orden de Nodos; vacío = host de Nodos con PuertoEstado.
+	NodosEstado []string
+	// PuertoEstado es el puerto de GET /estado de los nodos; 0 = 9101.
+	PuertoEstado int
+	// IntervaloSondeo es cada cuánto se consulta el estado de los nodos; 0 = 5 s.
+	IntervaloSondeo time.Duration
 }
 
 // Servidor agrupa el estado compartido de la API. El modelo se protege con un
@@ -115,6 +123,8 @@ type Servidor struct {
 	entrenando  atomic.Bool
 	latencias   ventanaLatencias
 	hub         *hub
+	logs        *registroLogs
+	cluster     *monitorNodos
 
 	firmador      *seguridad.Firmador
 	limiteGeneral *seguridad.Limitador
@@ -139,6 +149,13 @@ func NuevoServidor(opciones Opciones) (*Servidor, error) {
 	registro := opciones.Log
 	if registro == nil {
 		registro = log.Printf
+	}
+	eventos := nuevoHub()
+	logs := nuevoRegistroLogs(capacidadLogs, registro, eventos)
+	registro = logs.registrarAPI
+	monitor, err := nuevoMonitorNodos(opciones)
+	if err != nil {
+		return nil, err
 	}
 	secreto := opciones.SecretoJWT
 	if len(secreto) == 0 {
@@ -169,7 +186,9 @@ func NuevoServidor(opciones Opciones) (*Servidor, error) {
 		repo:         repo,
 		log:          registro,
 		cola:         make(chan almacen.Prediccion, tamanoColaPersistencia),
-		hub:          nuevoHub(),
+		hub:          eventos,
+		logs:         logs,
+		cluster:      monitor,
 		firmador:     firmador,
 		origenesCORS: origenesCORS,
 		ctx:          ctx,
@@ -211,6 +230,7 @@ func NuevoServidor(opciones Opciones) (*Servidor, error) {
 		defer servidor.trabajos.Done()
 		servidor.limiteLogin.MantenerLimpio(ctx, time.Minute)
 	}()
+	servidor.iniciarSondeo()
 	return servidor, nil
 }
 
@@ -306,6 +326,15 @@ func (s *Servidor) Handler() http.Handler {
 	mux.HandleFunc("GET /ws", s.websocket)
 	mux.HandleFunc("GET /docs", s.documentacion)
 	mux.HandleFunc("GET /openapi.yaml", s.especificacion)
+	// TB2 #50: impacto, historial, ejecuciones y clúster.
+	mux.HandleFunc("GET /impacto/resumen", s.impactoResumen)
+	mux.HandleFunc("GET /impacto/territorios", s.impactoTerritorios)
+	mux.HandleFunc("GET /ejecuciones", s.listarEjecuciones)
+	mux.HandleFunc("GET /ejecuciones/{id}", s.obtenerEjecucion)
+	mux.HandleFunc("GET /ejecuciones/{id}/metricas", s.metricasDeEjecucion)
+	mux.HandleFunc("GET /predicciones", s.listarPredicciones)
+	mux.HandleFunc("GET /admin/logs", s.adminLogs)
+	mux.HandleFunc("GET /admin/escalamiento", s.adminEscalamiento)
 	return s.conSeguridad(mux)
 }
 
@@ -608,6 +637,8 @@ type respuestaMetricas struct {
 	UltimaEjecucion *almacen.Ejecucion `json:"ultima_ejecucion"`
 	Metricas        []almacen.Metrica  `json:"metricas"`
 	Evaluacion      *logreg.Metricas   `json:"evaluacion,omitempty"`
+	// EvaluacionReferencia es reports/go/completo_metricas.json (TB2 #50).
+	EvaluacionReferencia json.RawMessage `json:"evaluacion_referencia"`
 }
 
 type infoModelo struct {
@@ -621,6 +652,8 @@ type infoCluster struct {
 	NodosConfigurados int      `json:"nodos_configurados"`
 	Nodos             []string `json:"nodos"`
 	Entrenando        bool     `json:"entrenando"`
+	// NodosDetalle es el último estado sondeado de cada nodo (TB2 #50).
+	NodosDetalle []estadoNodo `json:"nodos_detalle"`
 }
 
 // origenesPredicciones cuenta de dónde salió cada predicción servida.
@@ -673,10 +706,14 @@ func (s *Servidor) metricas(w http.ResponseWriter, r *http.Request) {
 			NodosConfigurados: len(s.opciones.Nodos),
 			Nodos:             s.opciones.Nodos,
 			Entrenando:        s.entrenando.Load(),
+			NodosDetalle:      s.cluster.detalle(),
 		},
 		API:        s.instantanea(),
 		Metricas:   []almacen.Metrica{},
 		Evaluacion: evaluacion,
+	}
+	if referencia, err := leerEvaluacionReferencia(); err == nil {
+		respuesta.EvaluacionReferencia = referencia
 	}
 	if modelo != nil {
 		respuesta.Modelo = infoModelo{Cargado: true, Variables: modelo.NumVariables(), Umbral: modelo.Umbral, EjecucionID: ejecucionID}

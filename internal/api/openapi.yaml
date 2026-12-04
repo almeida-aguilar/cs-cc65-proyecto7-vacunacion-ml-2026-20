@@ -16,7 +16,8 @@ info:
 
     **WebSocket:** `GET /ws?token=...` (esquema `ws://`) envía eventos JSON con la forma
     `{"tipo": "...", "fecha": "...", "datos": {...}}`. Tipos: `conectado`,
-    `prediccion`, `prediccion_lote`, `inicio`, `progreso`, `fin`, `error`, `metricas`.
+    `prediccion`, `prediccion_lote`, `inicio`, `progreso`, `fin`, `error`, `metricas`
+    (con `nodos_detalle`) y `log` (`{origen, mensaje}`).
 servers:
   - url: http://localhost:8080
 security:
@@ -223,6 +224,150 @@ paths:
           content:
             application/yaml:
               schema: { type: string }
+  # --- TB2 #50: impacto, historial, ejecuciones y clúster --------------------
+  /impacto/resumen:
+    get:
+      summary: Resumen nacional de deserción (rural vs. urbano, edad, fabricante, trimestre)
+      description: Agregados versionados en `internal/impacto/datos/resumen.json` (ver `docs/datos_impacto.md`).
+      tags: [Impacto]
+      responses:
+        "200":
+          description: Resumen de impacto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResumenImpacto" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /impacto/territorios:
+    get:
+      summary: Deserción por departamento, provincia o distrito
+      tags: [Impacto]
+      parameters:
+        - { name: nivel, in: query, required: true, schema: { type: string, enum: [departamento, provincia, distrito] } }
+        - { name: departamento, in: query, description: "Filtro por departamento (nombre normalizado, sin distinguir mayúsculas)", schema: { type: string, example: LORETO } }
+        - { name: zona, in: query, schema: { type: string, enum: [rural, urbana] } }
+        - { name: orden, in: query, schema: { type: string, enum: [tasa, por_recuperar], default: tasa } }
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 2000, default: 25 } }
+        - { name: min_personas, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Territorios filtrados y ordenados (de mayor a menor)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Territorios" }
+        "400": { $ref: "#/components/responses/PeticionInvalida" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /predicciones:
+    get:
+      summary: Últimas predicciones guardadas (historial)
+      tags: [Predicción]
+      parameters:
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200":
+          description: Predicciones, las más recientes primero
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PrediccionGuardada" } }
+        "400": { $ref: "#/components/responses/PeticionInvalida" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /ejecuciones:
+    get:
+      summary: Ejecuciones de entrenamiento (solo admin)
+      tags: [Administración]
+      parameters:
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200":
+          description: Ejecuciones, las más recientes primero
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Ejecucion" } }
+        "400": { $ref: "#/components/responses/PeticionInvalida" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /ejecuciones/{id}:
+    get:
+      summary: Una ejecución de entrenamiento (solo admin)
+      tags: [Administración]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Ejecución
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ejecucion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /ejecuciones/{id}/metricas:
+    get:
+      summary: Ejecución y sus métricas por época (solo admin)
+      tags: [Administración]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Ejecución con sus métricas en orden de época
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ejecucion: { $ref: "#/components/schemas/Ejecucion" }
+                  metricas: { type: array, items: { $ref: "#/components/schemas/MetricaEpoca" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /admin/logs:
+    get:
+      summary: Últimas líneas del log de la API (solo admin)
+      description: Búfer circular de 200 líneas, en orden cronológico (la más antigua primero). También se emiten como evento `log` por `/ws`.
+      tags: [Administración]
+      parameters:
+        - { name: limite, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 200 } }
+      responses:
+        "200":
+          description: Líneas de log
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/LineaLog" } }
+        "400": { $ref: "#/components/responses/PeticionInvalida" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
+  /admin/escalamiento:
+    get:
+      summary: Escalamiento del clúster con 1, 2 y 4 nodos (solo admin)
+      description: Filas de `reports/pc4/escalamiento_cluster*.csv` (embebidas en la API). `speedup` = segundos con 1 nodo de la misma serie ÷ segundos.
+      tags: [Administración]
+      responses:
+        "200":
+          description: Filas de escalamiento (primero todos los núcleos, luego 1 núcleo por nodo)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/FilaEscalamiento" } }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "429": { $ref: "#/components/responses/DemasiadasPeticiones" }
 components:
   securitySchemes:
     bearerAuth:
@@ -261,6 +406,19 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
           example: { error: "demasiadas peticiones: intenta de nuevo en 42 s" }
+    # --- TB2 #50 ---
+    PeticionInvalida:
+      description: Parámetro de consulta inválido
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: "parámetro \"nivel\" inválido: es obligatorio (departamento, provincia o distrito)" }
+    NoEncontrado:
+      description: El recurso no existe
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: "no existe la ejecución \"ej-1\"" }
   schemas:
     PeticionLogin:
       type: object
@@ -360,8 +518,131 @@ components:
       type: object
       properties:
         modelo: { type: object }
-        cluster: { type: object }
-        api: { type: object }
+        cluster:
+          type: object
+          description: "Incluye nodos_detalle (TB2 #50)"
+          properties:
+            nodos_configurados: { type: integer }
+            nodos: { type: array, items: { type: string } }
+            entrenando: { type: boolean }
+            nodos_detalle: { type: array, items: { $ref: "#/components/schemas/NodoDetalle" } }
+        api:
+          type: object
+          description: "latencia.serie: últimas 100 latencias de /predict en ms (TB2 #50)"
         ultima_ejecucion: { type: object, nullable: true }
         metricas: { type: array, items: { type: object } }
         evaluacion: { type: object }
+        evaluacion_referencia:
+          type: object
+          description: "TB2 #50: contenido de reports/go/completo_metricas.json (AUC 0.878 en la mitad de prueba)"
+    # --- TB2 #50: impacto, historial, ejecuciones y clúster ------------------
+    ResumenImpacto:
+      type: object
+      properties:
+        personas: { type: integer, example: 30654524 }
+        desertores: { type: integer, example: 2020252 }
+        tasa: { type: number, example: 0.0659 }
+        rural: { type: object, properties: { personas: { type: integer }, desertores: { type: integer }, tasa: { type: number } } }
+        urbana: { type: object, properties: { personas: { type: integer }, desertores: { type: integer }, tasa: { type: number } } }
+        riesgo_relativo: { type: number, example: 1.4 }
+        diferencia_pp: { type: number, example: 2.49 }
+        ic95_pp: { type: array, items: { type: number }, example: [2.46, 2.51] }
+        modelo_referencia: { type: object, properties: { auc: { type: number }, sensibilidad: { type: number }, umbral: { type: number }, fuente: { type: string } } }
+        por_edad_zona:
+          type: array
+          items: { type: object, properties: { grupo: { type: string }, tasa_urbana: { type: number }, tasa_rural: { type: number }, razon: { type: number }, personas_urbana: { type: integer }, personas_rural: { type: integer } } }
+        por_fabricante:
+          type: array
+          items: { type: object, properties: { fabricante: { type: string }, personas: { type: integer }, tasa: { type: number } } }
+        por_trimestre:
+          type: array
+          items: { type: object, properties: { trimestre: { type: string, example: 2021T1 }, personas: { type: integer }, tasa: { type: number } } }
+    Territorio:
+      type: object
+      properties:
+        departamento: { type: string, example: JUNIN }
+        provincia: { type: string, nullable: true, example: SATIPO }
+        distrito: { type: string, nullable: true }
+        etiqueta: { type: string, example: Satipo }
+        personas: { type: integer, example: 161210 }
+        desertores: { type: integer, example: 18360 }
+        tasa: { type: number, example: 0.1139 }
+        zona_rural: { type: boolean }
+        pct_rural: { type: number, example: 0.6622 }
+        sin_censo: { type: boolean, description: "Solo si la provincia no tiene dato del Censo (Madre de Dios)" }
+        por_recuperar: { type: integer, description: "= desertores", example: 18360 }
+        prioridad: { type: string, enum: [alta, media, baja], description: "alta ≥ 7000, media ≥ 1500" }
+    Territorios:
+      type: object
+      properties:
+        nivel: { type: string, enum: [departamento, provincia, distrito] }
+        promedio_nacional: { type: number, example: 0.0659 }
+        total: { type: integer, description: "Territorios que pasan los filtros, antes del límite" }
+        items: { type: array, items: { $ref: "#/components/schemas/Territorio" } }
+    PrediccionGuardada:
+      type: object
+      properties:
+        id: { type: string }
+        ejecucion_id: { type: string }
+        entrada: { type: array, items: { type: number } }
+        hash_entrada: { type: string }
+        probabilidad: { type: number }
+        clase: { type: integer, enum: [0, 1] }
+        umbral: { type: number }
+        latencia_ms: { type: number }
+        origen: { type: string, enum: [calculo, cache, mongo] }
+        fecha: { type: string, format: date-time }
+    Ejecucion:
+      type: object
+      properties:
+        id: { type: string }
+        estado: { type: string, enum: [en_curso, terminada, fallida] }
+        configuracion: { type: object }
+        nodos: { type: integer }
+        filas_totales: { type: integer }
+        mejor_epoca: { type: integer }
+        segundos: { type: number }
+        error: { type: string }
+        inicio: { type: string, format: date-time }
+        fin: { type: string, format: date-time }
+    MetricaEpoca:
+      type: object
+      properties:
+        id: { type: string }
+        ejecucion_id: { type: string }
+        epoca: { type: integer }
+        perdida: { type: number }
+        nodos: { type: integer }
+        duracion_ms: { type: number }
+        validacion: { type: object, nullable: true }
+        es_mejor: { type: boolean }
+        fecha: { type: string, format: date-time }
+    LineaLog:
+      type: object
+      properties:
+        fecha: { type: string, format: date-time }
+        origen: { type: string, enum: [api, cluster] }
+        mensaje: { type: string }
+    FilaEscalamiento:
+      type: object
+      properties:
+        nodos: { type: integer, example: 1 }
+        nucleos_por_nodo: { type: string, description: "\"todos\" si workers_nodo es 0", example: todos }
+        segundos: { type: number, example: 0.7772 }
+        speedup: { type: number, example: 1.0 }
+        perdida_final: { type: number, example: 0.214779382251 }
+    NodoDetalle:
+      type: object
+      description: Último estado sondeado de un nodo (GET /estado del nodo cada 5 s, tiempo máximo 1 s).
+      properties:
+        id: { type: string, example: nodo-1 }
+        direccion: { type: string, example: "nodo1:9001" }
+        direccion_estado: { type: string, example: "nodo1:9101" }
+        estado: { type: string, enum: [healthy, caido, desconocido] }
+        filas: { type: integer, example: 599653 }
+        cpu_pct: { type: number, example: 74.0 }
+        memoria_mb: { type: number, example: 120.5 }
+        goroutines: { type: integer, example: 18 }
+        segundos_activo: { type: number, example: 812.3 }
+        ultimo_latido: { type: string, format: date-time, nullable: true }
+        error: { type: string, description: "Último error del sondeo, si el nodo está caído" }

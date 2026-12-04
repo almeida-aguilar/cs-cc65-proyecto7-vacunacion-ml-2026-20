@@ -23,8 +23,8 @@ Roles: `analista` y `admin`.
 | Ruta | Acceso |
 |---|---|
 | `GET /health`, `GET /docs`, `GET /openapi.yaml`, `POST /auth/login`, `OPTIONS *` | público |
-| `GET /auth/yo`, `POST /predict`, `POST /predict/persona`, `GET /catalogos`, `GET /impacto/*`, `GET /ws` | `analista` o `admin` |
-| `POST /train`, `GET /metrics`, `GET /ejecuciones`, `GET /ejecuciones/{id}/metricas`, `GET /admin/*` | solo `admin` |
+| `GET /auth/yo`, `POST /predict`, `POST /predict/persona`, `GET /catalogos`, `GET /impacto/*`, `GET /predicciones`, `GET /ws` | `analista` o `admin` |
+| `POST /train`, `GET /metrics`, `GET /ejecuciones`, `GET /ejecuciones/{id}`, `GET /ejecuciones/{id}/metricas`, `GET /admin/*` | solo `admin` |
 
 - Cabecera `Authorization: Bearer <token>`. En `/ws` el token va en `?token=<token>`
   (el navegador no permite cabeceras en WebSocket).
@@ -162,15 +162,26 @@ Parámetros: `nivel` = `departamento` | `provincia` | `distrito` (obligatorio),
 `media` si `≥ 1500`, si no `baja`. En nivel `departamento`, `pct_rural` es la proporción
 de personas en provincias rurales.
 
+Campos añadidos en la implementación (#50): `total` (territorios que pasan los filtros,
+antes de `limite`) y `sin_censo: true` solo en las provincias/distritos sin dato del Censo
+(Madre de Dios). Orden siempre de mayor a menor (desempate: más personas). Parámetro
+inválido o `departamento` inexistente → **400**.
+
 ## 5. Administración (issues #50 y #53)
 
 - `GET /ejecuciones?limite=20` → `{ "items": [Ejecucion] }` (más recientes primero).
-- `GET /ejecuciones/{id}/metricas` → `{ "ejecucion": Ejecucion, "metricas": [Metrica] }`.
-- `GET /admin/logs?limite=200` → `{ "items": [ { "fecha": "...", "origen": "api", "mensaje": "..." } ] }`.
+- `GET /ejecuciones/{id}` → `Ejecucion` (404 si no existe).
+- `GET /ejecuciones/{id}/metricas` → `{ "ejecucion": Ejecucion, "metricas": [Metrica] }` (404 si no existe).
+- `GET /predicciones?limite=50` (analista o admin, máx. 200) → `{ "items": [Prediccion] }`, las más
+  recientes primero, para el historial de la SPA. `Prediccion` = `{ id, ejecucion_id, entrada, hash_entrada,
+  probabilidad, clase, umbral, latencia_ms, origen, fecha }`.
+- `GET /admin/logs?limite=200` → `{ "items": [ { "fecha": "...", "origen": "api", "mensaje": "..." } ] }`
+  (orden cronológico; `origen` `api` o `cluster` para los cambios de estado de los nodos).
 - `GET /admin/escalamiento` → filas de `reports/pc4/escalamiento_cluster*.csv`:
   `{ "items": [ { "nodos": 1, "nucleos_por_nodo": "todos", "segundos": 0.777, "speedup": 1.0, "perdida_final": 0.2147 } ] }`.
 - `GET /metrics` (ya existe) agrega:
   - `cluster.nodos_detalle`: `[ { "id": "nodo-1", "direccion": "nodo1:9001", "estado": "healthy" | "caido" | "desconocido", "filas": 599653, "cpu_pct": 74.0, "memoria_mb": 120.5, "goroutines": 18, "ultimo_latido": "..." } ]`
+    (además `direccion_estado`, `segundos_activo` y `error` si el último sondeo falló; `ultimo_latido` es `null` hasta la primera respuesta)
   - `api.latencia.serie`: últimas 100 latencias de `/predict` en ms.
   - `evaluacion_referencia`: contenido de `reports/go/completo_metricas.json` (AUC 0.878, matriz de la mitad de prueba).
 
@@ -184,7 +195,8 @@ Cada nodo (`cmd/nodo`) expone además `GET /estado` por HTTP en `PUERTO_ESTADO`
 ```
 
 La API consulta los nodos cada 5 s (una goroutine por nodo, tiempo máximo 1 s) y
-guarda el último estado de cada uno. La dirección HTTP sale del mismo host de
+guarda el último estado de cada uno. `cpu_pct` es el porcentaje de CPU del proceso sobre
+todos los núcleos (0–100), medido cada 2 s; ver `docs/api.md`. La dirección HTTP sale del mismo host de
 `NODOS` con el puerto de estado (`NODOS_ESTADO` permite fijarlas explícitamente).
 
 ## 6. Eventos de WebSocket (`/ws?token=...`)

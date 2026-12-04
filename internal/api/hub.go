@@ -95,15 +95,18 @@ type resumenLatencias struct {
 	Mediana  float64 `json:"mediana_ms"`
 	P95      float64 `json:"p95_ms"`
 	Maxima   float64 `json:"maxima_ms"`
+	// Serie son las últimas latencias en orden de llegada (TB2 #50).
+	Serie []float64 `json:"serie"`
 }
 
 func (v *ventanaLatencias) resumen() resumenLatencias {
 	v.mu.Lock()
 	copia := append([]float64(nil), v.valores...)
 	total := v.total
+	serie := v.ultimas(capacidadSerie)
 	v.mu.Unlock()
 
-	resultado := resumenLatencias{Muestras: len(copia), Total: total}
+	resultado := resumenLatencias{Muestras: len(copia), Total: total, Serie: serie}
 	if len(copia) == 0 {
 		return resultado
 	}
@@ -124,4 +127,19 @@ func percentil(ordenados []float64, p float64) float64 {
 		indice = len(ordenados) - 1
 	}
 	return ordenados[indice]
+}
+
+// capacidadSerie es cuántas latencias recientes expone /metrics en api.latencia.serie.
+const capacidadSerie = 100
+
+// ultimas devuelve las últimas n latencias en orden cronológico. Quien llama
+// debe tener tomado v.mu.
+func (v *ventanaLatencias) ultimas(n int) []float64 {
+	ordenadas := make([]float64, 0, len(v.valores))
+	ordenadas = append(ordenadas, v.valores[v.posicion:]...)
+	ordenadas = append(ordenadas, v.valores[:v.posicion]...)
+	if len(ordenadas) > n {
+		ordenadas = ordenadas[len(ordenadas)-n:]
+	}
+	return ordenadas
 }

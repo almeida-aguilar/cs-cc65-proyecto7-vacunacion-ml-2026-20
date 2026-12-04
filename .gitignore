@@ -35,3 +35,5 @@ mise.local.lock
 # SPA (spa/): dependencias y build; package-lock.json sí se versiona
 spa/node_modules/
 spa/dist/
+# Evidencias embebidas en la API (copias de reports/, ver docs/api.md)
+!internal/api/datos/*.csv

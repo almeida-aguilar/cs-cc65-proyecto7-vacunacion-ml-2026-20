@@ -10,7 +10,7 @@ sección 2 de [contrato_api_tb2.md](contrato_api_tb2.md).
 | Amenaza | Medida |
 |---|---|
 | Uso de la API sin cuenta | Todas las rutas salvo `/health`, `/docs`, `/openapi.yaml`, `POST /auth/login` y los preflight `OPTIONS` exigen un JWT válido → **401** |
-| Un analista lanza entrenamientos o ve la administración del clúster | Rol en el token; `/train`, `/metrics`, `/ejecuciones*` y `/admin/*` son solo `admin` → **403** |
+| Un analista lanza entrenamientos o ve la administración del clúster | Rol en el token; `/train`, `/metrics`, `/ejecuciones*` y `/admin/*` son solo `admin` → **403** (tabla de rutas abajo) |
 | Token falsificado o modificado (p. ej. cambiar `rol` a `admin`) | Firma HMAC-SHA256 comparada en tiempo constante (`hmac.Equal`) |
 | Ataque `alg: none` / confusión de algoritmos | Solo se acepta `"alg": "HS256"`; cualquier otro valor → 401 |
 | Token robado usado indefinidamente | `exp` obligatorio (8 h por defecto); tolerancia de reloj de 30 s; `iat` en el futuro se rechaza |
@@ -27,6 +27,21 @@ No se cubre (fuera del alcance del curso): revocación de tokens antes de que
 expiren (no hay lista negra; si se filtra un token vale hasta su `exp`, por eso
 la duración es corta), recuperación de contraseña, bloqueo de cuentas y HTTPS
 (lo da el proxy o el despliegue).
+
+## Rutas y roles
+
+| Ruta | Acceso |
+|---|---|
+| `GET /health`, `GET /docs`, `GET /openapi.yaml`, `POST /auth/login`, `OPTIONS *` | público |
+| `GET /auth/yo`, `POST /predict`, `GET /ws` | `analista` o `admin` |
+| `POST /predict/persona`, `GET /catalogos` (#49) | `analista` o `admin` |
+| `GET /impacto/resumen`, `GET /impacto/territorios`, `GET /predicciones` (#50) | `analista` o `admin` |
+| `POST /train`, `GET /metrics` | solo `admin` |
+| `GET /ejecuciones`, `GET /ejecuciones/{id}`, `GET /ejecuciones/{id}/metricas`, `GET /admin/logs`, `GET /admin/escalamiento` (#50) | solo `admin` |
+
+El sondeo de `GET /estado` de los nodos (#50) lo hace la API dentro de la red
+del clúster; ese endpoint del nodo no lleva token porque no se publica fuera de
+Docker (solo expone contadores, sin datos de personas).
 
 ## Decisiones
 

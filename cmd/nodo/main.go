@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
@@ -24,6 +25,8 @@ type opciones struct {
 	maxFilas    int
 	workers     int
 	sinColumnas string
+	// puertoEstado es el puerto HTTP de GET /estado (0 = desactivado).
+	puertoEstado int
 }
 
 // leerOpciones parsea los flags. -servidor es la dirección de escucha del nodo
@@ -36,6 +39,7 @@ func leerOpciones() opciones {
 	flag.IntVar(&o.maxFilas, "max-filas", 0, "limita las filas leídas (0 = todas)")
 	flag.IntVar(&o.workers, "workers", 0, "goroutines para el gradiente local (0 = todos los núcleos)")
 	flag.StringVar(&o.sinColumnas, "sin-columnas", "", "columnas a excluir, separadas por comas")
+	flag.IntVar(&o.puertoEstado, "puerto-estado", puertoEstadoDeEntorno(), "puerto HTTP de GET /estado con la telemetría del nodo (env PUERTO_ESTADO; 0 = desactivado)")
 	flag.Parse()
 	return o
 }
@@ -69,6 +73,7 @@ func registrarSenales(nodo *logreg.Nodo) {
 }
 
 func main() {
+	inicio := time.Now()
 	opciones := leerOpciones()
 	var excluir []string
 	if opciones.sinColumnas != "" {
@@ -91,6 +96,16 @@ func main() {
 		fmt.Printf("[%s %s] %s\n", time.Now().Format("15:04:05.000"), nodo.ID, fmt.Sprintf(formato, valores...))
 	}
 	registrarSenales(nodo)
+
+	ctx, cancelar := context.WithCancel(context.Background())
+	defer cancelar()
+	if err := iniciarServidorEstado(ctx, opciones.puertoEstado, nodo.ID, resumen.FilasValidas, inicio); err != nil {
+		fmt.Println("Error:", err)
+		os.Exit(1)
+	}
+	if opciones.puertoEstado != 0 {
+		fmt.Printf("Telemetría en http://localhost:%d/estado\n", opciones.puertoEstado)
+	}
 
 	fmt.Printf("Escuchando en %s. Esperando peticiones del coordinador (Ctrl+C para detener).\n", opciones.servidor)
 	if err := nodo.Escuchar(opciones.servidor); err != nil {
